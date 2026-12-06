@@ -1,24 +1,31 @@
 # IPTV NEXT 2026
 
-A standalone, installable web app for managing M3U playlists.
+Standalone M3U playlist manager and web player.
 
-## Current starter features
-- Import one or more local M3U/M3U8/TXT files.
-- Add a direct M3U URL where the remote host permits browser access (CORS).
-- Merge imported playlists and de-duplicate identical stream URLs.
-- Search, filter by group, and save favorites locally.
-- Built-in HTML5 player with HLS.js support for compatible HLS streams.
-- Arabic/English interface and a basic service worker for app-shell caching.
+## Automatic public sources
+The app currently attempts to load these public playlist endpoints:
+- IPTV-org all channels: https://iptv-org.github.io/iptv/index.m3u
+- IPTV-org country grouped list: https://iptv-org.github.io/iptv/index.country.m3u
+- IPTV-org category grouped list: https://iptv-org.github.io/iptv/index.category.m3u
+- IPTV-org Arabic-language list: https://iptv-org.github.io/iptv/languages/ara.m3u
+- Free-TV community playlist: https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8
 
-## Run locally
-Serve this folder with any static HTTP server, or publish it using GitHub Pages.
+The sources are merged by exact stream URL, so overlaps are de-duplicated. Source refresh runs on first use and then approximately every 12 hours; the user can also refresh manually. Individual source failures do not block the others.
 
-## Important limitations
-- No channel list is bundled or fetched automatically.
-- Only add streams you are authorized to access and redistribute.
-- Stream availability, browser playback, and cross-origin fetching depend on the source provider.
-- The service worker caches the app shell; it does not download or cache video streams.
-- This is the first functional foundation, not a finished Android APK.
+## Features
+- Import local M3U/M3U8/TXT files and direct playlist URLs.
+- Automatic merge and de-duplication.
+- Filters for group/category, country and language when metadata is present.
+- Search, favorites, local IndexedDB caching and Arabic/English UI.
+- HTML5 playback and HLS.js support for compatible HLS streams.
+- PWA app-shell caching.
 
-## License
-This repository includes the GNU GPL v3 license.
+## Important
+- Public availability of a playlist does not establish that every stream is licensed for every territory. Only use streams you are authorized to watch.
+- Availability and playback are not guaranteed. Some providers block browser access with CORS or geo/network restrictions.
+- This app does not bypass access controls, subscriptions, DRM, or regional restrictions.
+- The service worker caches the application shell, not live video streams.
+- This is a web app; it is not an Android APK build.
+
+## Publish
+Enable GitHub Pages for the `main` branch, root folder.
