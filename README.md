@@ -10,7 +10,7 @@ The app currently attempts to load these public playlist endpoints:
 - IPTV-org Arabic-language list: https://iptv-org.github.io/iptv/languages/ara.m3u
 - Free-TV community playlist: https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8
 
-The sources are merged by exact stream URL, so overlaps are de-duplicated. Source refresh runs on first use and then approximately every 12 hours; the user can also refresh manually. Individual source failures do not block the others.
+The sources are merged by exact stream URL, so overlaps are de-duplicated. Source refresh runs on first use and then approximately every 24 hours; the user can also refresh manually. Individual source failures do not block the others.
 
 ## Features
 - Import local M3U/M3U8/TXT files and direct playlist URLs.
@@ -19,6 +19,7 @@ The sources are merged by exact stream URL, so overlaps are de-duplicated. Sourc
 - Search, favorites, local IndexedDB caching and Arabic/English UI.
 - HTML5 playback and HLS.js support for compatible HLS streams.
 - PWA app-shell caching.
+- Stores all parsed channel entries locally and displays up to 10,000 filtered results at once; actual source totals vary and duplicates are removed.
 
 ## Important
 - Public availability of a playlist does not establish that every stream is licensed for every territory. Only use streams you are authorized to watch.
