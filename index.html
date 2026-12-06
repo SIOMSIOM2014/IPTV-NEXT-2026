@@ -1,61 +1,25 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101827">
-  <meta name="description" content="IPTV NEXT 2026 — مشغل قوائم M3U وإدارة القنوات محلياً.">
+  <meta name="description" content="IPTV NEXT 2026 — تطبيق مستقل لدمج قوائم M3U العامة وإدارة القنوات.">
   <title>IPTV NEXT 2026</title>
-  <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./app.css">
+  <link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./app.css">
 </head>
 <body>
-  <header class="topbar">
-    <div><p class="eyebrow">SMART PLAYLIST MANAGER</p><h1>IPTV NEXT <span>2026</span></h1></div>
-    <button id="langBtn" class="ghost" type="button" aria-label="Switch language">عربي / EN</button>
-  </header>
-  <main>
-    <section class="hero">
-      <div><span class="live-dot"></span><span data-i18n="ready">جاهز لإدارة قوائمك</span></div>
-      <h2 data-i18n="headline">كل قنواتك في مكان واحد</h2>
-      <p data-i18n="intro">أضف ملفات أو روابط M3U، ادمج القوائم واحذف التكرار محلياً على جهازك.</p>
-      <div class="actions">
-        <label class="primary" for="fileInput" data-i18n="addFiles">إضافة ملفات M3U</label>
-        <input id="fileInput" type="file" accept=".m3u,.m3u8,.txt" multiple hidden>
-        <button id="addUrlBtn" class="secondary" type="button" data-i18n="addUrl">إضافة رابط قائمة</button>
-      </div>
-      <p id="status" class="status" role="status" aria-live="polite"></p>
-    </section>
-    <section class="stats" aria-label="Playlist statistics">
-      <article><strong id="channelCount">0</strong><span data-i18n="channels">القنوات</span></article>
-      <article><strong id="listCount">0</strong><span data-i18n="lists">القوائم</span></article>
-      <article><strong id="favoriteCount">0</strong><span data-i18n="favorites">المفضلة</span></article>
-    </section>
-    <section class="toolbar">
-      <input id="searchInput" type="search" placeholder="ابحث عن قناة..." data-i18n-placeholder="search">
-      <select id="groupFilter" aria-label="Filter by category"><option value="" data-i18n="allGroups">كل التصنيفات</option></select>
-      <button id="favoritesOnly" class="secondary" type="button" data-i18n="showFavorites">المفضلة فقط</button>
-    </section>
-    <section id="channelList" class="channels" aria-live="polite">
-      <div class="empty"><span>▤</span><h3 data-i18n="emptyTitle">لا توجد قنوات بعد</h3><p data-i18n="emptyText">أضف قائمة M3U للبدء. لا يتم تحميل أي قائمة تلقائياً.</p></div>
-    </section>
-  </main>
-  <dialog id="urlDialog">
-    <form method="dialog" id="urlForm">
-      <h2 data-i18n="urlTitle">إضافة رابط M3U</h2>
-      <label for="playlistUrl" data-i18n="urlLabel">رابط القائمة المباشر</label>
-      <input id="playlistUrl" type="url" placeholder="https://example.com/playlist.m3u" required>
-      <p class="hint" data-i18n="corsHint">قد تمنع بعض المواقع جلب القائمة من المتصفح بسبب سياسة CORS.</p>
-      <div class="dialog-actions"><button value="cancel" class="ghost" data-i18n="cancel">إلغاء</button><button id="loadUrl" value="default" class="primary" data-i18n="load">تحميل</button></div>
-    </form>
-  </dialog>
-  <dialog id="playerDialog" class="player-dialog">
-    <div class="player-head"><strong id="playingTitle">IPTV NEXT Player</strong><button id="closePlayer" class="ghost" type="button">✕</button></div>
-    <video id="videoPlayer" controls playsinline></video>
-    <p class="hint" data-i18n="playerHint">يعتمد تشغيل البث على صلاحية الرابط وتوافقه مع المتصفح.</p>
-  </dialog>
-  <footer><span>IPTV NEXT 2026</span><span data-i18n="localNote">إدارة محلية • لا توجد قوائم مضمّنة</span></footer>
-  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
-  <script src="./app.js"></script>
-</body>
-</html>
+<header class="topbar"><div><p class="eyebrow">SMART PLAYLIST MANAGER</p><h1>IPTV NEXT <span>2026</span></h1></div><button id="langBtn" class="ghost" type="button">عربي / EN</button></header>
+<main>
+<section class="hero"><div><span class="live-dot"></span><span data-i18n="ready">المصادر العامة جاهزة للمزامنة</span></div><h2 data-i18n="headline">قنواتك ومصادرك في مكان واحد</h2><p data-i18n="intro">يجمع التطبيق القوائم العامة المحددة تلقائياً، ويدمجها ويحذف روابط البث المكررة.</p>
+<div class="actions"><button id="syncBtn" class="primary" type="button" data-i18n="sync">تحديث جميع المصادر</button><label class="secondary" for="fileInput" data-i18n="addFiles">إضافة ملفات M3U</label><input id="fileInput" type="file" accept=".m3u,.m3u8,.txt" multiple hidden><button id="addUrlBtn" class="secondary" type="button" data-i18n="addUrl">إضافة رابط قائمة</button></div>
+<p id="status" class="status" role="status" aria-live="polite"></p><p id="sourceStatus" class="source-status"></p></section>
+<section class="stats"><article><strong id="channelCount">0</strong><span data-i18n="channels">القنوات</span></article><article><strong id="listCount">0</strong><span data-i18n="lists">المصادر والقوائم</span></article><article><strong id="favoriteCount">0</strong><span data-i18n="favorites">المفضلة</span></article></section>
+<section class="toolbar"><input id="searchInput" type="search" placeholder="ابحث عن قناة..." data-i18n-placeholder="search"><select id="groupFilter"><option value="">كل التصنيفات</option></select><select id="countryFilter"><option value="">كل البلدان</option></select><select id="languageFilter"><option value="">كل اللغات</option></select><button id="favoritesOnly" class="secondary" type="button" data-i18n="showFavorites">المفضلة فقط</button></section>
+<p id="shownNote" class="hint"></p><section id="channelList" class="channels" aria-live="polite"><div class="empty"><span>▤</span><h3 data-i18n="emptyTitle">لا توجد قنوات بعد</h3><p data-i18n="emptyText">حدّث المصادر العامة أو أضف ملف M3U خاصاً بك.</p></div></section>
+<p class="rights-note" data-i18n="rights">المصادر عامة، لكن ذلك لا يعني أن كل بث مرخّص في كل بلد. استخدم القنوات التي تملك حق مشاهدتها فقط.</p>
+</main>
+<dialog id="urlDialog"><form method="dialog" id="urlForm"><h2 data-i18n="urlTitle">إضافة رابط M3U</h2><label for="playlistUrl" data-i18n="urlLabel">رابط القائمة المباشر</label><input id="playlistUrl" type="url" placeholder="https://example.com/playlist.m3u" required><p class="hint" data-i18n="corsHint">قد تمنع بعض المواقع جلب القائمة من المتصفح بسبب سياسة CORS.</p><div class="dialog-actions"><button value="cancel" class="ghost" data-i18n="cancel">إلغاء</button><button id="loadUrl" value="default" class="primary" data-i18n="load">تحميل</button></div></form></dialog>
+<dialog id="playerDialog" class="player-dialog"><div class="player-head"><strong id="playingTitle">IPTV NEXT Player</strong><button id="closePlayer" class="ghost" type="button">✕</button></div><video id="videoPlayer" controls playsinline></video><p class="hint" data-i18n="playerHint">يعتمد تشغيل البث على صلاحية الرابط وتوافقه مع المتصفح.</p></dialog>
+<footer><span>IPTV NEXT 2026</span><span data-i18n="localNote">قوائم عامة • دمج محلي • لا ضمان لاستمرار البث</span></footer>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script><script src="./app.js"></script>
+</body></html>
