@@ -5,8 +5,7 @@ const SOURCES=[
 {id:"iptv-country",name:"IPTV-org • حسب البلد",url:"https://iptv-org.github.io/iptv/index.country.m3u"},
 {id:"iptv-category",name:"IPTV-org • حسب الفئة",url:"https://iptv-org.github.io/iptv/index.category.m3u"},
 {id:"iptv-arabic",name:"IPTV-org • القنوات العربية",url:"https://iptv-org.github.io/iptv/languages/ara.m3u"},
-{id:"free-tv",name:"Free-TV • قائمة عامة",url:"https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8"},
-{id:"saved-free-tv",name:"Free-TV • المصدر الإضافي",url:"https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8"}
+{id:"free-tv",name:"Free-TV • قائمة عامة",url:"https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8"}
 ];
 const state={channels:[],lists:0,favorites:new Set(JSON.parse(localStorage.getItem("iptv-next-favorites")||"[]")),favoritesOnly:false,lang:"ar",syncing:false,sourceResults:[]};
 const words={
