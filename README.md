@@ -30,3 +30,7 @@ The sources are merged by exact stream URL, so overlaps are de-duplicated. Sourc
 
 ## Publish
 Enable GitHub Pages for the `main` branch, root folder.
+
+
+## Web deployment
+The site is deployed automatically to GitHub Pages by `.github/workflows/pages.yml` when Pages is configured for GitHub Actions.
