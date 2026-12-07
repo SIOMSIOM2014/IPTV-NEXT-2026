@@ -69,13 +69,12 @@ jobs:
             public void open(PluginCall call) {
               String rawUrl = call.getString("url");
               String title = call.getString("title", "IPTV NEXT 2026");
-              String selected = call.getString("player", "auto");
-              if (rawUrl == null || !(rawUrl.startsWith("http://") || rawUrl.startsWith("https://"))) {
+                            if (rawUrl == null || !(rawUrl.startsWith("http://") || rawUrl.startsWith("https://"))) {
                 call.reject("رابط البث غير صالح");
                 return;
               }
               Intent base = new Intent(Intent.ACTION_VIEW);
-              base.setDataAndType(Uri.parse(rawUrl), "video/*");
+              base.setData(Uri.parse(rawUrl));
               base.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
               base.putExtra(Intent.EXTRA_TITLE, title);
               try {
