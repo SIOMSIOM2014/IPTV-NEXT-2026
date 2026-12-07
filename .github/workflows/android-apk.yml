@@ -67,11 +67,11 @@ jobs:
               implementation "androidx.media3:media3-ui:1.11.1"
           """
           if "media3-exoplayer:" not in content:
-              content = content.replace("dependencies {", "dependencies {\\n" + deps, 1)
+              content = content.replace("dependencies {", "dependencies {" + chr(10) + deps, 1)
               gradle.write_text(content)
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           content = manifest.read_text()
-          activity = '        <activity android:name=".PlayerActivity" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize" android:exported="false" android:screenOrientation="sensorLandscape" />\\n'
+          activity = '        <activity android:name=".PlayerActivity" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize" android:exported="false" android:screenOrientation="sensorLandscape" />' + chr(10)
           if ".PlayerActivity" not in content:
               content = content.replace("    </application>", activity + "    </application>", 1)
               manifest.write_text(content)
