@@ -19,8 +19,21 @@ function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open
 async function saveCache(){try{const db=await openDB();await new Promise((resolve,reject)=>{const tx=db.transaction(STORE,"readwrite"),store=tx.objectStore(STORE);store.clear();for(const c of state.channels)store.put(c);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});db.close();localStorage.setItem("iptv-next-last-sync",String(Date.now()))}catch(e){console.warn("Local cache unavailable",e)}}
 async function loadCache(){try{const db=await openDB();const rows=await new Promise((resolve,reject)=>{const req=db.transaction(STORE).objectStore(STORE).getAll();req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});db.close();if(rows.length){state.channels=rows;render();say("cached")}}catch(e){console.warn("Cache read failed",e)}}
 function attr(line,key){const re=new RegExp("(?:^|\\s)"+key+"=[\"']([^\"']*)[\"']","i");return(line.match(re)||[])[1]||""}
-function parseM3U(text,source){const lines=text.replace(/^\uFEFF/,"").split(/\r?
-/);const out=[];let meta={};for(const raw of lines){const line=raw.trim();if(line.startsWith("#EXTINF")){const comma=line.indexOf(",");meta={name:comma>=0?line.slice(comma+1).trim():"",logo:attr(line,"tvg-logo"),group:attr(line,"group-title")||"Other",country:attr(line,"tvg-country"),language:attr(line,"tvg-language"),tvgId:attr(line,"tvg-id"),source};}else if(line&&!line.startsWith("#")&&/^https?:\/\//i.test(line)){out.push({name:meta.name||line,logo:meta.logo,group:meta.group||"Other",country:meta.country||"",language:meta.language||"",tvgId:meta.tvgId||"",source:meta.source||source,url:line});meta={}}}return out}
+function parseM3U(text,source){
+  const lines=String(text).replace(/^\uFEFF/,"").split(/\r?\n/);
+  const out=[];let meta={};
+  for(const raw of lines){
+    const line=raw.trim();
+    if(line.startsWith("#EXTINF")){
+      const comma=line.indexOf(",");
+      meta={name:comma>=0?line.slice(comma+1).trim():"",logo:attr(line,"tvg-logo"),group:attr(line,"group-title")||"Other",country:attr(line,"tvg-country"),language:attr(line,"tvg-language"),tvgId:attr(line,"tvg-id"),source};
+    }else if(line&&!line.startsWith("#")&&/^https?:\/\//i.test(line)){
+      out.push({name:meta.name||line,logo:meta.logo,group:meta.group||"Other",country:meta.country||"",language:meta.language||"",tvgId:meta.tvgId||"",source:meta.source||source,url:line});
+      meta={};
+    }
+  }
+  return out;
+}
 function merge(items){const map=new Map(state.channels.map(c=>[c.url,c]));let added=0;for(const c of items){if(!map.has(c.url)){map.set(c.url,c);added++}else{const old=map.get(c.url);map.set(c.url,{...old,logo:old.logo||c.logo,country:old.country||c.country,language:old.language||c.language,group:old.group==="Other"?c.group:old.group})}}state.channels=[...map.values()];return added}
 async function fetchPlaylistText(url){
   let parsed;
@@ -96,16 +109,17 @@ async function syncSources(force=false){
 }
 function exportChannels(){
   if(!state.channels.length){showSearchNotice("لا توجد قنوات لتنزيلها. اضغط «تحميل القنوات» أولاً.",false);return}
+  const clean=value=>String(value??"").replace(/["\r\n]/g,"");
   const lines=["#EXTM3U"];
   for(const c of state.channels){
     const attrs=[];
-    if(c.tvgId)attrs.push('tvg-id="'+String(c.tvgId).replace(/["\\r\\n]/g,"")+'"');
-    if(c.logo)attrs.push('tvg-logo="'+String(c.logo).replace(/["\\r\\n]/g,"")+'"');
-    if(c.group)attrs.push('group-title="'+String(c.group).replace(/["\\r\\n]/g,"")+'"');
-    lines.push("#EXTINF:-1 "+attrs.join(" ")+","+String(c.name||"Channel").replace(/[\\r\\n]/g," "));
+    if(c.tvgId)attrs.push('tvg-id="'+clean(c.tvgId)+'"');
+    if(c.logo)attrs.push('tvg-logo="'+clean(c.logo)+'"');
+    if(c.group)attrs.push('group-title="'+clean(c.group)+'"');
+    lines.push("#EXTINF:-1 "+attrs.join(" ")+","+String(c.name||"Channel").replace(/[\r\n]/g," "));
     lines.push(c.url);
   }
-  const blob=new Blob([lines.join("\\n")],{type:"audio/x-mpegurl;charset=utf-8"});
+  const blob=new Blob([lines.join("\n")],{type:"audio/x-mpegurl;charset=utf-8"});
   const link=document.createElement("a"),objectUrl=URL.createObjectURL(blob);
   link.href=objectUrl;link.download="IPTV-NEXT-2026-channels.m3u";document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),1500);
 }
@@ -115,7 +129,9 @@ function render(){const q=$("#searchInput").value.toLowerCase(),group=$("#groupF
 $("#fileInput").addEventListener("change",async e=>{for(const f of e.target.files){try{const n=merge(parseM3U(await f.text(),f.name));if(n)state.lists++}catch{say("failed")}}await saveCache();render();say(state.channels.length?"duplicate":"none");e.target.value=""});
 $("#addUrlBtn").onclick=()=>$("#urlDialog").showModal();
 $("#loadUrl").onclick=async e=>{e.preventDefault();const url=$("#playlistUrl").value.trim();if(!url)return;const btn=$("#loadUrl");btn.disabled=true;try{const body=await fetchPlaylistText(url),items=parseM3U(body,url);if(!items.length)throw Error("لم يتم العثور على قنوات صالحة في القائمة");const added=merge(items);state.lists++;await saveCache();render();$("#urlDialog").close();$("#sourceStatus").textContent="تم استخراج "+items.length+" قناة من الرابط • أضيف "+added+" • مكرر "+(items.length-added);say("loaded")}catch(err){$("#status").textContent="فشل تحميل القائمة: "+(err.message||err);say("failed")}finally{btn.disabled=false}};
-$("#syncBtn").onclick=()=>syncSources(true);\n$("#downloadBtn").onclick=()=>syncSources(true);\n$("#exportBtn").onclick=exportChannels;
+$("#syncBtn").onclick=()=>syncSources(true);
+$("#downloadBtn").onclick=()=>syncSources(true);
+$("#exportBtn").onclick=exportChannels;
 $("#searchInput").oninput=render;["#groupFilter","#countryFilter","#languageFilter"].forEach(id=>$(id).onchange=render);
 $("#favoritesOnly").onclick=()=>{state.favoritesOnly=!state.favoritesOnly;$("#favoritesOnly").classList.toggle("fav",state.favoritesOnly);render()};
 $("#channelList").addEventListener("click",e=>{const fav=e.target.closest("[data-fav]");if(fav){const url=fav.dataset.fav;state.favorites.has(url)?state.favorites.delete(url):state.favorites.add(url);localStorage.setItem("iptv-next-favorites",JSON.stringify([...state.favorites]));render();return}const external=e.target.closest("[data-external]");if(external){openExternal(external.dataset.external,external.dataset.name);return}const play=e.target.closest("[data-play]");if(play)openPlayer(play.dataset.play,play.dataset.name)});
