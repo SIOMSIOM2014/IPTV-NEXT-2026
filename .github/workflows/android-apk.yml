@@ -78,39 +78,17 @@ jobs:
               base.setDataAndType(Uri.parse(rawUrl), "video/*");
               base.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
               base.putExtra(Intent.EXTRA_TITLE, title);
-              String[] candidates;
-              if ("mx".equals(selected)) {
-                candidates = new String[]{"com.mxtech.videoplayer.ad", "com.mxtech.videoplayer.pro"};
-              } else if ("xplayer".equals(selected)) {
-                candidates = new String[]{"video.player.videoplayer"};
-              } else if ("vlc".equals(selected)) {
-                candidates = new String[]{"org.videolan.vlc"};
-              } else {
-                candidates = new String[]{"com.mxtech.videoplayer.ad", "com.mxtech.videoplayer.pro", "video.player.videoplayer", "org.videolan.vlc"};
-              }
-              for (String packageName : candidates) {
-                try {
-                  Intent targeted = new Intent(base);
-                  targeted.setPackage(packageName);
-                  getContext().startActivity(targeted);
-                  JSObject result = new JSObject();
-                  result.put("player", packageName);
-                  call.resolve(result);
-                  return;
-                } catch (ActivityNotFoundException ignored) {
-                } catch (Exception error) {
-                  // Try the next installed compatible player.
-                }
-              }
               try {
-                Intent chooser = Intent.createChooser(base, "اختر مشغل القنوات");
-                chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                getContext().startActivity(chooser);
+                Intent targeted = new Intent(base);
+                targeted.setPackage("org.videolan.vlc");
+                getContext().startActivity(targeted);
                 JSObject result = new JSObject();
-                result.put("player", "اختيار تطبيق من الهاتف");
+                result.put("player", "VLC");
                 call.resolve(result);
+              } catch (ActivityNotFoundException error) {
+                call.reject("تطبيق VLC غير مثبت أو غير متاح على الهاتف", error);
               } catch (Exception error) {
-                call.reject("لم يتم العثور على مشغل فيديو متوافق على الهاتف", error);
+                call.reject("تعذر فتح القناة في VLC", error);
               }
             }
           }
