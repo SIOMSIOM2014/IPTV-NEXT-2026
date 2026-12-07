@@ -8,7 +8,7 @@ const SOURCES=[
 {id:"iptv-arabic",name:"IPTV-org • القنوات العربية",url:"https://iptv-org.github.io/iptv/languages/ara.m3u"},
 {id:"free-tv",name:"Free-TV • قائمة عامة",url:"https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8"}
 ];
-const state={channels:[],lists:0,favorites:new Set(JSON.parse(localStorage.getItem("iptv-next-favorites")||"[]")),favoritesOnly:false,lang:"ar",syncing:false,sourceResults:[],externalPlayer:localStorage.getItem("iptv-next-player")||"vlc",autoExternal:localStorage.getItem("iptv-next-auto-external")!=="false",fallbackTimer:null};
+const state={channels:[],lists:0,favorites:new Set(JSON.parse(localStorage.getItem("iptv-next-favorites")||"[]")),favoritesOnly:false,lang:"ar",syncing:false,sourceResults:[],externalPlayer:localStorage.getItem("iptv-next-player")||"auto",autoExternal:localStorage.getItem("iptv-next-auto-external")!=="false",fallbackTimer:null};
 const words={
 ar:{ready:"المصادر العامة جاهزة للمزامنة",headline:"قنواتك ومصادرك في مكان واحد",intro:"يجمع التطبيق القوائم العامة المحددة تلقائياً، ويدمجها ويحذف روابط البث المكررة.",addFiles:"إضافة ملفات M3U",addUrl:"إضافة رابط قائمة",sync:"تحديث جميع المصادر",channels:"القنوات",lists:"المصادر والقوائم",favorites:"المفضلة",allGroups:"كل التصنيفات",allCountries:"كل البلدان",allLanguages:"كل اللغات",showFavorites:"المفضلة فقط",emptyTitle:"لا توجد قنوات بعد",emptyText:"",search:"ابحث عن قناة...",urlTitle:"إضافة رابط M3U",urlLabel:"رابط القائمة المباشر",corsHint:"قد تمنع بعض المواقع جلب القائمة من المتصفح بسبب سياسة CORS.",cancel:"إلغاء",load:"تحميل",playerHint:"يعتمد تشغيل البث على صلاحية الرابط وتوافقه مع المتصفح. بعض الروابط قد لا تعمل.",localNote:"قوائم عامة • دمج محلي • لا ضمان لاستمرار البث",loaded:"اكتملت المزامنة",failed:"تعذر تحميل هذا المصدر",duplicate:"تم دمج القوائم وإزالة روابط البث المكررة.",none:"لم يتم العثور على قنوات صالحة.",syncing:"جارٍ تحديث المصادر العامة…",sourceDone:"مصادر ناجحة",sourceFail:"مصادر تعذّر تحميلها",shown:"تظهر حتى 10000 قناة في القائمة؛ استخدم البحث لتضييق النتائج.",refreshNeeded:"لم ينجح تحميل أي مصدر. تحقق من اتصال الإنترنت أو جرّب لاحقاً.",cached:"تم استرجاع القنوات المحفوظة محلياً.",rights:"المصادر عامة، لكن ذلك لا يعني أن كل بث مرخّص في كل بلد. استخدم القنوات التي تملك حق مشاهدتها فقط."},
 en:{ready:"Public sources ready to sync",headline:"Your channels and sources in one place",intro:"The app fetches selected public playlists, merges them and removes duplicate stream URLs.",addFiles:"Add M3U files",addUrl:"Add playlist URL",sync:"Refresh all sources",channels:"Channels",lists:"Sources & lists",favorites:"Favorites",allGroups:"All categories",allCountries:"All countries",allLanguages:"All languages",showFavorites:"Favorites only",emptyTitle:"No channels yet",emptyText:"Refresh public sources or add your own M3U file.",search:"Search channels...",urlTitle:"Add M3U URL",urlLabel:"Direct playlist URL",corsHint:"Some sites block browser playlist fetching through CORS.",cancel:"Cancel",load:"Load",playerHint:"Playback depends on stream permissions and browser compatibility. Some links may not work.",localNote:"Public lists • Local merge • Streams not guaranteed",loaded:"Sync complete",failed:"Could not load this source",duplicate:"Playlists merged and duplicate stream URLs removed.",none:"No valid channels found.",syncing:"Refreshing public sources…",sourceDone:"Sources loaded",sourceFail:"Sources unavailable",shown:"Up to 10000 channels are displayed; use search to narrow results.",refreshNeeded:"No source could be loaded. Check your internet connection and try again.",cached:"Restored channels from local storage.",rights:"Publicly listed does not automatically mean every stream is licensed in every country. Only use channels you are entitled to watch."}
@@ -162,7 +162,7 @@ $("#channelList").addEventListener("click",e=>{const fav=e.target.closest("[data
 $("#channelList").addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches(".channel[data-play]")){e.preventDefault();openPlayer(e.target.dataset.play,e.target.dataset.name)}});
 function openExternal(url,name){
   const selected=state.externalPlayer||"vlc";
-  const packages={vlc:"org.videolan.vlc",mx:"com.mxtech.videoplayer.ad",xplayer:"video.player.videoplayer"};
+  const packages={vlc:"org.videolan.vlc",mx:"com.mxtech.videoplayer.ad",playit:"com.playit.videoplayer"};
   $("#externalStatus").textContent="جارٍ فتح القناة عبر "+playerLabel(selected)+"…";
   if(!/^https?:\/\//i.test(url)){window.open(url,"_blank","noopener");return}
   const scheme=url.slice(0,url.indexOf("://"));
@@ -171,7 +171,7 @@ function openExternal(url,name){
   const intent="intent://"+target+"#Intent;scheme="+scheme+";type=video/*;"+(pkg?"package="+pkg+";":"")+"S.title="+encodeURIComponent(name)+";S.browser_fallback_url="+encodeURIComponent(url)+";end";
   window.location.href=intent;
 }
-function playerLabel(p){return ({vlc:"VLC",mx:"MX Player",xplayer:"XPlayer",system:"مشغل النظام"})[p]||p}
+function playerLabel(p){return ({auto:"اختيار تلقائي للمشغل",vlc:"VLC",mx:"MX Player",playit:"PLAYit"})[p]||p}
 function isArabicTrack(track){
   const language=String(track.lang||track.language||"").toLowerCase();
   const label=String(track.label||track.name||"").toLowerCase();
