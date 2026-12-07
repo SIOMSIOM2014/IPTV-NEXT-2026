@@ -1,3 +1,4 @@
+// IPTV NEXT 2026: repaired M3U parser, per-source diagnostics, progress feedback and playlist export.
 const $=s=>document.querySelector(s);
 const DB_NAME="iptv-next-db",DB_VERSION=1,STORE="channels";
 const SOURCES=[
