@@ -71,3 +71,10 @@ body.playing-channel .channel-toolbar,body.playing-channel #channelList{visibili
 .channel-toolbar.search-open{min-height:104px}
 .channel-toolbar:not(.search-open){min-height:58px}
 #channelList .empty:empty{display:none}
+
+/* Search button doubles as a visible live channel-scan indicator. */
+#searchToggle.is-searching{border-color:#48d6a3;background:#102e2a;color:#70ffd0;box-shadow:0 0 0 4px #48d6a322,0 4px 18px #0009}
+#searchToggle.is-searching svg{animation:iptv-search-spin .85s linear infinite}
+#searchToggle.search-found{border-color:#ef4444;background:#7f1d1d;color:#fff;box-shadow:0 0 0 5px #ef444433}
+#searchToggle.search-failed{border-color:#ef4444;background:#450a0a;color:#ff7777}
+@keyframes iptv-search-spin{to{transform:rotate(360deg)}}
