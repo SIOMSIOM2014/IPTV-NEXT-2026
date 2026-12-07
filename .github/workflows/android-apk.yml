@@ -216,6 +216,11 @@ jobs:
               root = new FrameLayout(this);
               root.setBackgroundColor(Color.BLACK);
               playerView = new PlayerView(this);
+              // These views are updated by loadChannel() and playback callbacks.
+              // Initialize them before the first channel is loaded to prevent
+              // PlayerActivity from crashing as soon as a channel is tapped.
+              title = new TextView(this);
+              status = new TextView(this);
               playerView.setUseController(true);
               playerView.setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS);
               // Fill the display; crop a little when needed rather than leaving side bars.
