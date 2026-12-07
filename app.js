@@ -45,16 +45,16 @@ async function fetchPlaylistText(url){
   let parsed;
   try{parsed=new URL(url)}catch{throw Error("رابط القائمة غير صالح")}
   if(!["http:","https:"].includes(parsed.protocol))throw Error("يجب أن يبدأ الرابط بـ http أو https");
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
   try{
-    const res=await fetch(parsed.href,{signal:controller.signal,cache:"no-store",redirect:"follow"});
+    const res=await fetch(parsed.href,{signal:controller.signal,cache:"no-store",redirect:"follow",headers:{"Accept":"application/vnd.apple.mpegurl,application/x-mpegURL,audio/x-mpegurl,text/plain,*/*"}});
     if(!res.ok)throw Error("HTTP "+res.status);
-    const body=(await res.text()).replace(/^\\uFEFF/,"");
-    if(!body.trim()||(!body.includes("#EXTINF")&&!body.trimStart().startsWith("#EXTM3U")))throw Error("الاستجابة ليست قائمة M3U صالحة؛ قد يمنع الخادم الوصول أو يعيد صفحة HTML");
+    const body=(await res.text()).replace(/^\\uFEFF/,"").trimStart();
+    if(!body||(!body.includes("#EXTINF")&&!body.startsWith("#EXTM3U")))throw Error("الاستجابة ليست قائمة M3U صالحة؛ تحقق من الرابط أو صلاحية الوصول");
     return body;
   }catch(err){
-    if(err.name==="AbortError")throw Error("انتهت مهلة الاتصال بالمصدر");
-    if(err instanceof TypeError)throw Error("تعذر الوصول إلى المصدر. قد تكون هناك مشكلة اتصال أو سياسة CORS");
+    if(err.name==="AbortError")throw Error("انتهت مهلة الاتصال بعد 20 ثانية");
+    if(err instanceof TypeError)throw Error("تعذر الوصول إلى المصدر؛ قد يمنع الخادم طلبات التطبيق (CORS)");
     throw err;
   }finally{clearTimeout(timer)}
 }
@@ -89,11 +89,19 @@ async function syncSources(force=false){
   updateSyncProgress(0,SOURCES.length,"بدء الاتصال بالمصادر");
   let completed=0;
   try{
-    const results=await Promise.all(SOURCES.map(async source=>{
-      try{return await fetchSource(source)}
-      catch(error){return{source:source.name,ok:false,error:String(error.message||error)}}
-      finally{completed++;updateSyncProgress(completed,SOURCES.length,"تم فحص "+completed+" من "+SOURCES.length+" مصادر")}
-    }));
+    const results=new Array(SOURCES.length);
+    let nextSource=0;
+    const worker=async()=>{
+      while(true){
+        const index=nextSource++;
+        if(index>=SOURCES.length)return;
+        const source=SOURCES[index];
+        try{results[index]=await fetchSource(source)}
+        catch(error){results[index]={source:source.name,ok:false,error:String(error.message||error)}}
+        finally{completed++;updateSyncProgress(completed,SOURCES.length,"تم فحص "+completed+" من "+SOURCES.length+" مصادر")}
+      }
+    };
+    await Promise.all(Array.from({length:Math.min(4,SOURCES.length)},()=>worker()));
     state.sourceResults=results;
     state.lists=results.filter(x=>x.ok).length;
     await saveCache();
@@ -131,13 +139,15 @@ function exportChannels(){
 }
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function fillSelect(id,label,values,current){const el=$(id);el.innerHTML='<option value="">'+label+'</option>'+values.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join("");el.value=current}
-function render(){const q=$("#searchInput").value.toLowerCase(),group=$("#groupFilter").value,country=$("#countryFilter").value,language=$("#languageFilter").value;const groups=[...new Set(state.channels.map(c=>c.group).filter(Boolean))].sort(),countries=[...new Set(state.channels.map(c=>c.country).filter(Boolean))].sort(),languages=[...new Set(state.channels.map(c=>c.language).filter(Boolean))].sort();fillSelect("#groupFilter",t("allGroups"),groups,group);fillSelect("#countryFilter",t("allCountries"),countries,country);fillSelect("#languageFilter",t("allLanguages"),languages,language);const items=state.channels.filter(c=>(!q||c.name.toLowerCase().includes(q))&&(!group||c.group===group)&&(!country||c.country===country)&&(!language||c.language===language)&&(!state.favoritesOnly||state.favorites.has(c.url)));$("#channelCount").textContent=state.channels.length.toLocaleString();$("#listCount").textContent=state.lists;$("#favoriteCount").textContent=state.favorites.size;$("#channelList").innerHTML=items.length?items.slice(0,10000).map(c=>'<article class="channel" role="button" tabindex="0" title="'+esc(c.name)+'" data-play="'+esc(c.url)+'" data-name="'+esc(c.name)+'">'+(c.logo?'<img class="logo" src="'+esc(c.logo)+'" alt="'+esc(c.name)+'" loading="lazy" referrerpolicy="no-referrer"><span class="logo-fallback" hidden>'+esc((c.name||"TV").slice(0,3))+'</span>':'<span class="logo-fallback">'+esc((c.name||"TV").slice(0,3))+'</span>')+'<span class="channel-name">'+esc(c.name)+'</span><div class="channel-actions"><button class="external-round" data-external="'+esc(c.url)+'" data-name="'+esc(c.name)+'" title="مشغل خارجي" aria-label="مشغل خارجي">↗</button><button class="'+(state.favorites.has(c.url)?"fav":"")+'" data-fav="'+esc(c.url)+'" aria-label="Favorite">★</button></div></article>').join(""):'<div class="empty"><h3>'+t("emptyTitle")+'</h3><p>'+t("emptyText")+'</p></div>';$("#shownNote").textContent=items.length>500?t("shown"):""}
+function normalizeSearch(value){return String(value??"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").replace(/[\\u064B-\\u065F\\u0670]/g,"").toLocaleLowerCase().trim()}
+function render(){const q=normalizeSearch($("#searchInput").value),group=$("#groupFilter").value,country=$("#countryFilter").value,language=$("#languageFilter").value;const groups=[...new Set(state.channels.map(c=>c.group).filter(Boolean))].sort(),countries=[...new Set(state.channels.map(c=>c.country).filter(Boolean))].sort(),languages=[...new Set(state.channels.map(c=>c.language).filter(Boolean))].sort();fillSelect("#groupFilter",t("allGroups"),groups,group);fillSelect("#countryFilter",t("allCountries"),countries,country);fillSelect("#languageFilter",t("allLanguages"),languages,language);const items=state.channels.filter(c=>(!q||normalizeSearch([c.name,c.group,c.country,c.language,c.source].join(" ")).includes(q))&&(!group||c.group===group)&&(!country||c.country===country)&&(!language||c.language===language)&&(!state.favoritesOnly||state.favorites.has(c.url)));$("#channelCount").textContent=state.channels.length.toLocaleString();$("#listCount").textContent=state.lists;$("#favoriteCount").textContent=state.favorites.size;$("#channelList").innerHTML=items.length?items.slice(0,10000).map(c=>'<article class="channel" role="button" tabindex="0" title="'+esc(c.name)+'" data-play="'+esc(c.url)+'" data-name="'+esc(c.name)+'">'+(c.logo?'<img class="logo" src="'+esc(c.logo)+'" alt="'+esc(c.name)+'" loading="lazy" referrerpolicy="no-referrer"><span class="logo-fallback" hidden>'+esc((c.name||"TV").slice(0,3))+'</span>':'<span class="logo-fallback">'+esc((c.name||"TV").slice(0,3))+'</span>')+'<span class="channel-name">'+esc(c.name)+'</span><div class="channel-actions"><button class="external-round" data-external="'+esc(c.url)+'" data-name="'+esc(c.name)+'" title="مشغل خارجي" aria-label="مشغل خارجي">↗</button><button class="'+(state.favorites.has(c.url)?"fav":"")+'" data-fav="'+esc(c.url)+'" aria-label="Favorite">★</button></div></article>').join(""):'<div class="empty"><h3>'+t("emptyTitle")+'</h3><p>'+t("emptyText")+'</p></div>';$("#shownNote").textContent=items.length>500?t("shown"):""}
 $("#fileInput").addEventListener("change",async e=>{for(const f of e.target.files){try{const n=merge(parseM3U(await f.text(),f.name));if(n)state.lists++}catch{say("failed")}}await saveCache();render();say(state.channels.length?"duplicate":"none");e.target.value=""});
 $("#addUrlBtn").onclick=()=>$("#urlDialog").showModal();
 $("#loadUrl").onclick=async e=>{e.preventDefault();const url=$("#playlistUrl").value.trim();if(!url)return;const btn=$("#loadUrl");btn.disabled=true;try{const body=await fetchPlaylistText(url),items=parseM3U(body,url);if(!items.length)throw Error("لم يتم العثور على قنوات صالحة في القائمة");const added=merge(items);state.lists++;await saveCache();render();$("#urlDialog").close();$("#sourceStatus").textContent="تم استخراج "+items.length+" قناة من الرابط • أضيف "+added+" • مكرر "+(items.length-added);say("loaded")}catch(err){$("#status").textContent="فشل تحميل القائمة: "+(err.message||err);say("failed")}finally{btn.disabled=false}};
 $("#syncBtn").onclick=()=>syncSources(true);
 $("#downloadBtn").onclick=()=>syncSources(true);
 $("#exportBtn").onclick=exportChannels;
+$("#searchToggle").addEventListener("click",()=>{const input=$("#searchInput"),toolbar=$(".channel-toolbar"),opening=input.hidden;input.hidden=!opening;toolbar.classList.toggle("search-open",opening);$("#searchToggle").setAttribute("aria-expanded",String(opening));$("#searchToggle").setAttribute("aria-label",opening?"إخفاء البحث":"إظهار البحث");if(opening)input.focus();else{input.value="";render()}});
 $("#searchInput").oninput=render;["#groupFilter","#countryFilter","#languageFilter"].forEach(id=>$(id).onchange=render);
 $("#favoritesOnly").onclick=()=>{state.favoritesOnly=!state.favoritesOnly;$("#favoritesOnly").classList.toggle("fav",state.favoritesOnly);render()};
 $("#channelList").addEventListener("click",e=>{const fav=e.target.closest("[data-fav]");if(fav){const url=fav.dataset.fav;state.favorites.has(url)?state.favorites.delete(url):state.favorites.add(url);localStorage.setItem("iptv-next-favorites",JSON.stringify([...state.favorites]));render();return}const external=e.target.closest("[data-external]");if(external){openExternal(external.dataset.external,external.dataset.name);return}const play=e.target.closest(".channel[data-play]");if(play)openPlayer(play.dataset.play,play.dataset.name)});\n$("#channelList").addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches(".channel[data-play]")){e.preventDefault();openPlayer(e.target.dataset.play,e.target.dataset.name)}});
