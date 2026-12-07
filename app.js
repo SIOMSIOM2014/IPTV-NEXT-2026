@@ -1,4 +1,4 @@
-// Build trigger: VLC-only Android playback configuration.
+// Build trigger: native in-app Media3 player with per-channel stream switching.
 // IPTV NEXT 2026: repaired M3U parser, per-source diagnostics, progress feedback and playlist export.
 const $=s=>document.querySelector(s);
 const DB_NAME="iptv-next-db",DB_VERSION=1,STORE="channels";
@@ -321,8 +321,39 @@ function runPlaybackEngine(engine,url,attemptId){
   });
 }
 async function openPlayer(url,name){
-  // Android app: send every selected channel straight to VLC.
-  await openExternal(url,name);
+  if(!/^https?:\/\//i.test(url)){showSearchNotice("رابط القناة غير صالح.",false);return}
+  const native=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.NativePlayer;
+  if(native&&typeof native.open==="function"){
+    try{
+      const current=state.channels.findIndex(c=>c.url===url);
+      const start=Math.max(0,Math.min(Math.max(0,state.channels.length-200),current<0?0:current-100));
+      const nearby=state.channels.slice(start,start+200).map(c=>({url:c.url,name:c.name||"IPTV"}));
+      const index=current<0?0:current-start;
+      await native.open({url,title:name||"IPTV NEXT 2026",channels:JSON.stringify(nearby),index});
+      return;
+    }catch(error){
+      console.warn("Native Media3 player unavailable; using in-app web player",error);
+    }
+  }
+  await openWebPlayer(url,name);
+}
+async function openWebPlayer(url,name){
+  const view=$("#inlinePlayer"),video=$("#videoPlayer");
+  view.hidden=false;document.body.classList.add("playing-channel");
+  $("#playingTitle").textContent=name||"IPTV NEXT 2026";
+  video.dataset.streamUrl=url;
+  if(!history.state||!history.state.iptvPlayer)history.pushState({iptvPlayer:true},"","#player");
+  const attempt=++playerAttemptId;
+  await clearPlaybackEngine();
+  if(attempt!==playerAttemptId)return;
+  const engines=["hls.js","Shaka","HLS الأصلي","مشغل الفيديو"];
+  for(const engine of engines){
+    if(attempt!==playerAttemptId)return;
+    const ok=await runPlaybackEngine(engine,url,attempt);
+    if(ok){$("#subtitleStatus").textContent="تم تشغيل القناة داخل التطبيق.";return}
+    await clearPlaybackEngine();
+  }
+  $("#subtitleStatus").textContent="تعذر تشغيل هذا الرابط بالمشغلات المدمجة؛ قد يكون البث غير متاح أو بصيغة غير مدعومة.";
 }
 
 $("#arSub").addEventListener("change",applyArabicSubtitle);
@@ -333,4 +364,4 @@ $("#langBtn").onclick=()=>{state.lang=state.lang==="ar"?"en":"ar";document.docum
 document.querySelectorAll("[data-i18n]").forEach(el=>{el.textContent=t(el.dataset.i18n)});document.querySelectorAll("[data-i18n-placeholder]").forEach(el=>el.placeholder=t(el.dataset.i18nPlaceholder));
 if("serviceWorker"in navigator&&location.protocol!=="file:")window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
 (async()=>{await loadCache();await syncSources(false);setInterval(()=>syncSources(true),24*60*60*1000)})();
-// Rebuild trigger for the VLC-only Android package.
+// Rebuild trigger for the native Media3 in-app player.
