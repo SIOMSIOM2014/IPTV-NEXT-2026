@@ -1,0 +1,53 @@
+name: Build IPTV NEXT 2026 Android APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Download web app
+        run: |
+          set -e
+          mkdir -p www
+          for file in index.html app.css app.js manifest.webmanifest sw.js; do
+            curl --fail --location --retry 3 "https://raw.githubusercontent.com/SIOMSIOM2014/IPTV-NEXT-2026/main/$file" --output "www/$file"
+          done
+      - name: Create Capacitor Android wrapper
+        run: |
+          npm init -y
+          npm install @capacitor/core@7 @capacitor/android@7
+          npm install --save-dev @capacitor/cli@7
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "com.siomsiom2014.iptvnext2026",
+            "appName": "IPTV NEXT 2026",
+            "webDir": "www"
+          }
+          EOF
+          npx cap add android
+          npx cap sync android
+      - name: Build debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: IPTV-NEXT-2026-Android-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
