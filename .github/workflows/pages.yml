@@ -17,14 +17,19 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Download site files
+        run: |
+          set -e
+          mkdir -p site
+          for file in index.html app.css app.js manifest.webmanifest sw.js; do
+            curl --fail --location --retry 3 "https://raw.githubusercontent.com/SIOMSIOM2014/IPTV-NEXT-2026/main/$file" --output "site/$file"
+          done
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: site
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
