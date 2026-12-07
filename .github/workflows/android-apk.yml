@@ -1,4 +1,5 @@
 name: Build IPTV NEXT 2026 Android APK
+# Rebuild using Media3 1.5.1 compatible with compileSdk 35
 on:
   push:
     branches: [main]
