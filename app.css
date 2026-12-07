@@ -78,3 +78,8 @@ body.playing-channel .channel-toolbar,body.playing-channel #channelList{visibili
 #searchToggle.search-found{border-color:#ef4444;background:#7f1d1d;color:#fff;box-shadow:0 0 0 5px #ef444433}
 #searchToggle.search-failed{border-color:#ef4444;background:#450a0a;color:#ff7777}
 @keyframes iptv-search-spin{to{transform:rotate(360deg)}}
+
+/* Final scan states: green when channels were found; persistent red when none were found. */
+#searchToggle.search-found{border-color:#24d18b!important;background:#063d2b!important;color:#b8ffe0!important;box-shadow:0 0 0 5px #24d18b33!important}
+#searchToggle.search-failed{border-color:#ff3434!important;background:#650d0d!important;color:#fff!important;box-shadow:0 0 0 5px #ff343433!important}
+#searchToggle.search-failed svg{animation:none!important}
