@@ -8,7 +8,7 @@ const SOURCES=[
 {id:"iptv-arabic",name:"IPTV-org • القنوات العربية",url:"https://iptv-org.github.io/iptv/languages/ara.m3u"},
 {id:"free-tv",name:"Free-TV • قائمة عامة",url:"https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8"}
 ];
-const state={channels:[],lists:0,favorites:new Set(JSON.parse(localStorage.getItem("iptv-next-favorites")||"[]")),favoritesOnly:false,lang:"ar",syncing:false,sourceResults:[],externalPlayer:localStorage.getItem("iptv-next-player")||"auto",autoExternal:localStorage.getItem("iptv-next-auto-external")!=="false",fallbackTimer:null};
+const state={channels:[],lists:0,favorites:new Set(JSON.parse(localStorage.getItem("iptv-next-favorites")||"[]")),favoritesOnly:false,lang:"ar",syncing:false,sourceResults:[],externalPlayer:"vlc",autoExternal:localStorage.getItem("iptv-next-auto-external")!=="false",fallbackTimer:null};
 const words={
 ar:{ready:"المصادر العامة جاهزة للمزامنة",headline:"قنواتك ومصادرك في مكان واحد",intro:"يجمع التطبيق القوائم العامة المحددة تلقائياً، ويدمجها ويحذف روابط البث المكررة.",addFiles:"إضافة ملفات M3U",addUrl:"إضافة رابط قائمة",sync:"تحديث جميع المصادر",channels:"القنوات",lists:"المصادر والقوائم",favorites:"المفضلة",allGroups:"كل التصنيفات",allCountries:"كل البلدان",allLanguages:"كل اللغات",showFavorites:"المفضلة فقط",emptyTitle:"لا توجد قنوات بعد",emptyText:"",search:"ابحث عن قناة...",urlTitle:"إضافة رابط M3U",urlLabel:"رابط القائمة المباشر",corsHint:"قد تمنع بعض المواقع جلب القائمة من المتصفح بسبب سياسة CORS.",cancel:"إلغاء",load:"تحميل",playerHint:"يعتمد تشغيل البث على صلاحية الرابط وتوافقه مع المتصفح. بعض الروابط قد لا تعمل.",localNote:"قوائم عامة • دمج محلي • لا ضمان لاستمرار البث",loaded:"اكتملت المزامنة",failed:"تعذر تحميل هذا المصدر",duplicate:"تم دمج القوائم وإزالة روابط البث المكررة.",none:"لم يتم العثور على قنوات صالحة.",syncing:"جارٍ تحديث المصادر العامة…",sourceDone:"مصادر ناجحة",sourceFail:"مصادر تعذّر تحميلها",shown:"تظهر حتى 10000 قناة في القائمة؛ استخدم البحث لتضييق النتائج.",refreshNeeded:"لم ينجح تحميل أي مصدر. تحقق من اتصال الإنترنت أو جرّب لاحقاً.",cached:"تم استرجاع القنوات المحفوظة محلياً.",rights:"المصادر عامة، لكن ذلك لا يعني أن كل بث مرخّص في كل بلد. استخدم القنوات التي تملك حق مشاهدتها فقط."},
 en:{ready:"Public sources ready to sync",headline:"Your channels and sources in one place",intro:"The app fetches selected public playlists, merges them and removes duplicate stream URLs.",addFiles:"Add M3U files",addUrl:"Add playlist URL",sync:"Refresh all sources",channels:"Channels",lists:"Sources & lists",favorites:"Favorites",allGroups:"All categories",allCountries:"All countries",allLanguages:"All languages",showFavorites:"Favorites only",emptyTitle:"No channels yet",emptyText:"Refresh public sources or add your own M3U file.",search:"Search channels...",urlTitle:"Add M3U URL",urlLabel:"Direct playlist URL",corsHint:"Some sites block browser playlist fetching through CORS.",cancel:"Cancel",load:"Load",playerHint:"Playback depends on stream permissions and browser compatibility. Some links may not work.",localNote:"Public lists • Local merge • Streams not guaranteed",loaded:"Sync complete",failed:"Could not load this source",duplicate:"Playlists merged and duplicate stream URLs removed.",none:"No valid channels found.",syncing:"Refreshing public sources…",sourceDone:"Sources loaded",sourceFail:"Sources unavailable",shown:"Up to 10000 channels are displayed; use search to narrow results.",refreshNeeded:"No source could be loaded. Check your internet connection and try again.",cached:"Restored channels from local storage.",rights:"Publicly listed does not automatically mean every stream is licensed in every country. Only use channels you are entitled to watch."}
@@ -161,32 +161,28 @@ $("#favoritesOnly").onclick=()=>{state.favoritesOnly=!state.favoritesOnly;$("#fa
 $("#channelList").addEventListener("click",e=>{const fav=e.target.closest("[data-fav]");if(fav){const url=fav.dataset.fav;state.favorites.has(url)?state.favorites.delete(url):state.favorites.add(url);localStorage.setItem("iptv-next-favorites",JSON.stringify([...state.favorites]));render();return}const external=e.target.closest("[data-external]");if(external){openExternal(external.dataset.external,external.dataset.name);return}const play=e.target.closest(".channel[data-play]");if(play)openPlayer(play.dataset.play,play.dataset.name)});
 $("#channelList").addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches(".channel[data-play]")){e.preventDefault();openPlayer(e.target.dataset.play,e.target.dataset.name)}});
 async function openExternal(url,name){
-  const selected=state.externalPlayer||"auto";
   if(!/^https?:\/\//i.test(url)){
-    $("#externalStatus").textContent="رابط القناة غير صالح للتشغيل الخارجي.";
+    $("#externalStatus").textContent="رابط القناة غير صالح للتشغيل في VLC.";
     return;
   }
-  $("#externalStatus").textContent="جارٍ إرسال القناة إلى "+playerLabel(selected)+"…";
+  $("#externalStatus").textContent="جارٍ فتح القناة مباشرة في VLC…";
   const plugin=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.ExternalPlayer;
   if(plugin&&typeof plugin.open==="function"){
     try{
-      const result=await plugin.open({url:String(url),title:String(name||"IPTV NEXT 2026"),player:selected});
-      $("#externalStatus").textContent="تم إرسال القناة إلى "+(result&&result.player?result.player:playerLabel(selected))+". إذا لم يبدأ البث، فقد لا يدعم التطبيق صيغة هذا الرابط.";
+      const result=await plugin.open({url:String(url),title:String(name||"IPTV NEXT 2026"),player:"vlc"});
+      $("#externalStatus").textContent="تم إرسال القناة إلى VLC. إذا لم يبدأ البث، فقد لا يدعم VLC صيغة الرابط أو قد يكون رابط البث غير متاح.";
       return;
     }catch(error){
-      $("#externalStatus").textContent="تعذر فتح التطبيق المحدد: "+String(error&&error.message||error);
+      $("#externalStatus").textContent="تعذر فتح VLC: "+String(error&&error.message||error);
       return;
     }
   }
-  // Browser/PWA fallback. Android APK uses the native Capacitor plugin above.
-  const packages={vlc:"org.videolan.vlc",mx:"com.mxtech.videoplayer.ad",xplayer:"video.player.videoplayer"};
   const scheme=url.slice(0,url.indexOf("://"));
   const target=url.slice(url.indexOf("://")+3);
-  const pkg=packages[selected];
-  const intent="intent://"+target+"#Intent;scheme="+scheme+";type=video/*;"+(pkg?"package="+pkg+";":"")+"S.title="+encodeURIComponent(name||"IPTV NEXT 2026")+";S.browser_fallback_url="+encodeURIComponent(url)+";end";
+  const intent="intent://"+target+"#Intent;scheme="+scheme+";type=video/*;package=org.videolan.vlc;S.title="+encodeURIComponent(name||"IPTV NEXT 2026")+";end";
   window.location.href=intent;
 }
-function playerLabel(p){return ({auto:"اختيار تلقائي للمشغل",vlc:"VLC",mx:"MX Player",xplayer:"X Player"})[p]||p}
+function playerLabel(){return "VLC"}
 function isArabicTrack(track){
   const language=String(track.lang||track.language||"").toLowerCase();
   const label=String(track.label||track.name||"").toLowerCase();
@@ -324,51 +320,13 @@ function runPlaybackEngine(engine,url,attemptId){
   });
 }
 async function openPlayer(url,name){
-  const video=$("#videoPlayer");
-  const attemptId=++playerAttemptId;
-  $("#playingTitle").textContent=name;
-  video.dataset.streamUrl=url;
-  $("#externalStatus").textContent="جارٍ البحث تلقائياً عن مشغّل مناسب…";
-  $("#arSub").checked=true;
-  $("#subtitleStatus").textContent="جارٍ البحث عن مسار ترجمة عربية…";
-  $("#inlinePlayer").hidden=false;
-  document.body.classList.add("playing-channel");
-  if(!history.state||!history.state.iptvPlayer)history.pushState({iptvPlayer:true},"","#player");
-  clearTimeout(state.fallbackTimer);
-  await clearPlaybackEngine();
-  if(attemptId!==playerAttemptId)return;
-  video.onplaying=()=>{clearTimeout(state.fallbackTimer);$("#externalStatus").textContent="تم تشغيل القناة بنجاح."};
-  const cleanUrl=String(url).split(/[?#]/)[0].toLowerCase();
-  const isDash=/\.mpd$/.test(cleanUrl);
-  const isHls=/\.m3u8?$/.test(cleanUrl);
-  const hasKnownFileExtension=/\.[a-z0-9]{2,5}$/.test(cleanUrl);
-  // Shaka is tried first for DASH; HLS.js remains first for HLS, with Shaka as its fallback.
-  const engines=isDash?["Shaka","مشغل الفيديو"]:isHls?["hls.js","Shaka","HLS الأصلي"]:!hasKnownFileExtension?["hls.js","Shaka","HLS الأصلي"]:["مشغل الفيديو"];
-  let started=false;
-  for(let i=0;i<engines.length;i++){
-    if(attemptId!==playerAttemptId)return;
-    const engine=engines[i];
-    $("#externalStatus").textContent="تجربة المشغّل "+(i+1)+"/"+engines.length+": "+engine+"…";
-    await clearPlaybackEngine();
-    if(attemptId!==playerAttemptId)return;
-    started=await runPlaybackEngine(engine,url,attemptId);
-    if(started||attemptId!==playerAttemptId)break;
-  }
-  if(attemptId!==playerAttemptId)return;
-  if(started){
-    $("#externalStatus").textContent="تم تشغيل القناة عبر المشغّل الداخلي.";
-    applyArabicSubtitle();
-    return;
-  }
-  $("#subtitleStatus").textContent="لم ينجح التشغيل الداخلي؛ يمكنك استخدام المشغّل الخارجي المحدد.";
-  $("#externalStatus").textContent="تعذّر التشغيل الداخلي بعد تجربة المشغّلات المتاحة.";
-  if(state.autoExternal)openExternal(url,name);
-  else $("#externalStatus").textContent+=" اختر فتح المشغّل الخارجي للمحاولة.";
+  // Android app: send every selected channel straight to VLC.
+  await openExternal(url,name);
 }
 
 $("#arSub").addEventListener("change",applyArabicSubtitle);
 $("#videoPlayer").addEventListener("loadedmetadata",applyArabicSubtitle);
-$("#externalFromPlayer").onclick=()=>openExternal($("#videoPlayer").dataset.streamUrl||$("#videoPlayer").currentSrc||$("#videoPlayer").src,$("#playingTitle").textContent);$("#externalPlayerSelect").value=state.externalPlayer;$("#autoExternal").checked=state.autoExternal;$("#externalPlayerSelect").onchange=e=>{state.externalPlayer=e.target.value;localStorage.setItem("iptv-next-player",state.externalPlayer)};$("#autoExternal").onchange=e=>{state.autoExternal=e.target.checked;localStorage.setItem("iptv-next-auto-external",String(state.autoExternal))};
+$("#externalFromPlayer").onclick=()=>openExternal($("#videoPlayer").dataset.streamUrl||$("#videoPlayer").currentSrc||$("#videoPlayer").src,$("#playingTitle").textContent);
 function closePlayerView(fromBack=false){playerAttemptId++;clearTimeout(state.fallbackTimer);clearPlaybackEngine();$("#inlinePlayer").hidden=true;document.body.classList.remove("playing-channel");if(!fromBack&&history.state&&history.state.iptvPlayer)history.back()}$("#closePlayer").onclick=()=>closePlayerView();window.addEventListener("popstate",()=>{if(document.body.classList.contains("playing-channel"))closePlayerView(true)});
 $("#langBtn").onclick=()=>{state.lang=state.lang==="ar"?"en":"ar";document.documentElement.lang=state.lang;document.documentElement.dir=state.lang==="ar"?"rtl":"ltr";document.querySelectorAll("[data-i18n]").forEach(el=>{const k=el.dataset.i18n;el.textContent=t(k)});document.querySelectorAll("[data-i18n-placeholder]").forEach(el=>el.placeholder=t(el.dataset.i18nPlaceholder));render()};
 document.querySelectorAll("[data-i18n]").forEach(el=>{el.textContent=t(el.dataset.i18n)});document.querySelectorAll("[data-i18n-placeholder]").forEach(el=>el.placeholder=t(el.dataset.i18nPlaceholder));
