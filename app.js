@@ -20,6 +20,11 @@ function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open
 async function saveCache(){try{const db=await openDB();await new Promise((resolve,reject)=>{const tx=db.transaction(STORE,"readwrite"),store=tx.objectStore(STORE);store.clear();for(const c of state.channels)store.put(c);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});db.close();localStorage.setItem("iptv-next-last-sync",String(Date.now()))}catch(e){console.warn("Local cache unavailable",e)}}
 async function loadCache(){try{const db=await openDB();const rows=await new Promise((resolve,reject)=>{const req=db.transaction(STORE).objectStore(STORE).getAll();req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});db.close();if(rows.length){state.channels=rows;render();say("cached")}}catch(e){console.warn("Cache read failed",e)}}
 function attr(line,key){const re=new RegExp("(?:^|\\s)"+key+"=[\"']([^\"']*)[\"']","i");return(line.match(re)||[])[1]||""}
+function isGeneralAudienceChannel(meta){
+  const text=[meta.name,meta.group,meta.source].join(" ").toLowerCase();
+  const blocked=["adult","xxx","porn","erotic","18+","18 plus","adults only","للبالغين","للكبار","محتوى للكبار"];
+  return blocked.some(term=>text.includes(term));
+}
 function parseM3U(text,source){
   const lines=String(text).replace(/^\uFEFF/,"").split(/\r?\n/);
   const out=[];let meta={};
@@ -29,7 +34,7 @@ function parseM3U(text,source){
       const comma=line.indexOf(",");
       meta={name:comma>=0?line.slice(comma+1).trim():"",logo:attr(line,"tvg-logo"),group:attr(line,"group-title")||"Other",country:attr(line,"tvg-country"),language:attr(line,"tvg-language"),tvgId:attr(line,"tvg-id"),source};
     }else if(line&&!line.startsWith("#")&&/^https?:\/\//i.test(line)){
-      out.push({name:meta.name||line,logo:meta.logo,group:meta.group||"Other",country:meta.country||"",language:meta.language||"",tvgId:meta.tvgId||"",source:meta.source||source,url:line});
+      if(!isGeneralAudienceChannel(meta))out.push({name:meta.name||line,logo:meta.logo,group:meta.group||"Other",country:meta.country||"",language:meta.language||"",tvgId:meta.tvgId||"",source:meta.source||source,url:line});
       meta={};
     }
   }
