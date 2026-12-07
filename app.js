@@ -180,7 +180,7 @@ async function openExternal(url,name){
   }
   const scheme=url.slice(0,url.indexOf("://"));
   const target=url.slice(url.indexOf("://")+3);
-  const intent="intent://"+target+"#Intent;scheme="+scheme+";type=video/*;package=org.videolan.vlc;S.title="+encodeURIComponent(name||"IPTV NEXT 2026")+";end";
+  const intent="intent://"+target+"#Intent;scheme="+scheme+";package=org.videolan.vlc;S.title="+encodeURIComponent(name||"IPTV NEXT 2026")+";end";
   window.location.href=intent;
 }
 function playerLabel(){return "VLC"}
