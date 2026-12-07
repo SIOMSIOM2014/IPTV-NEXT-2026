@@ -119,127 +119,186 @@ jobs:
           }
           EOF
           cat > android/app/src/main/java/com/siomsiom2014/iptvnext2026/PlayerActivity.java <<'EOF'
-          package com.siomsiom2014.iptvnext2026;
-          import android.app.Activity;
-          import android.os.Bundle;
-          import android.view.View;
-          import android.view.Gravity;
-          import android.widget.Button;
-          import android.widget.LinearLayout;
-          import android.widget.TextView;
-          import android.graphics.Color;
-          import android.content.pm.ActivityInfo;
-          import android.net.Uri;
-          import org.json.JSONArray;
-          import org.json.JSONObject;
-          import androidx.media3.common.MediaItem;
-          import androidx.media3.common.MimeTypes;
-          import androidx.media3.common.PlaybackException;
-          import androidx.media3.common.Player;
-          import androidx.media3.exoplayer.ExoPlayer;
-          import androidx.media3.exoplayer.DefaultLoadControl;
-          import androidx.media3.datasource.DefaultHttpDataSource;
-          import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
-          import androidx.media3.ui.PlayerView;
-          import java.util.ArrayList;
-          import java.util.HashMap;
-          import java.util.Map;
-          public class PlayerActivity extends Activity {
-            private ExoPlayer player;
-            private PlayerView playerView;
-            private TextView title, status;
-            private Button previous, next;
-            private final ArrayList<JSONObject> channels = new ArrayList<>();
-            private int index = 0;
-            private boolean released = false;
-            @Override public void onCreate(Bundle state) {
-              super.onCreate(state);
-              getWindow().getDecorView().setSystemUiVisibility( View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
-              setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
-              buildUi();
-              try {
-                JSONArray data = new JSONArray(getIntent().getStringExtra("channels") == null ? "[]" : getIntent().getStringExtra("channels"));
-                for(int i=0;i<data.length();i++) channels.add(data.getJSONObject(i));
-              } catch(Exception ignored) {}
-              index = Math.max(0, Math.min(getIntent().getIntExtra("index",0), Math.max(0,channels.size()-1)));
-              String firstUrl = getIntent().getStringExtra("url");
-              String firstTitle = getIntent().getStringExtra("title");
-              if(channels.isEmpty() && firstUrl != null) {
-                JSONObject item = new JSONObject();
-                try { item.put("url",firstUrl); item.put("name",firstTitle == null ? "IPTV NEXT 2026" : firstTitle); channels.add(item); } catch(Exception ignored) {}
-              }
-              DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
-                .setBufferDurationsMs(12000, 45000, 900, 2500).build();
-              DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
-                .setUserAgent("IPTV-NEXT-2026/1.0 (Android Media3)")
-                .setConnectTimeoutMs(8000).setReadTimeoutMs(15000)
-                .setAllowCrossProtocolRedirects(true);
-              player = new ExoPlayer.Builder(this)
-                .setLoadControl(loadControl)
-                .setMediaSourceFactory(new DefaultMediaSourceFactory(http))
-                .build();
-              playerView.setPlayer(player);
-              player.addListener(new Player.Listener() {
-                @Override public void onPlaybackStateChanged(int playbackState) {
-                  if(playbackState == Player.STATE_BUFFERING) status.setText("جارٍ تحميل البث…");
-                  else if(playbackState == Player.STATE_READY) status.setText("البث جاهز");
-                  else if(playbackState == Player.STATE_ENDED) status.setText("انتهى البث");
-                }
-                @Override public void onPlayerError(PlaybackException error) {
-                  status.setText("تعذر تشغيل هذه القناة: " + error.getMessage());
-                }
-              });
-              loadChannel(index, firstUrl, firstTitle);
-            }
-            private void buildUi() {
-              LinearLayout root = new LinearLayout(this);
-              root.setOrientation(LinearLayout.VERTICAL); root.setBackgroundColor(Color.BLACK);
-              LinearLayout bar = new LinearLayout(this); bar.setGravity(Gravity.CENTER_VERTICAL); bar.setPadding(12,6,12,6);
-              title = new TextView(this); title.setTextColor(Color.WHITE); title.setTextSize(16); title.setSingleLine(true);
-              bar.addView(title,new LinearLayout.LayoutParams(0, -2, 1));
-              Button close = new Button(this); close.setText("إغلاق"); close.setOnClickListener(v -> finish()); bar.addView(close);
-              root.addView(bar,new LinearLayout.LayoutParams(-1,-2));
-              playerView = new PlayerView(this); playerView.setUseController(true); playerView.setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS);
-              root.addView(playerView,new LinearLayout.LayoutParams(-1,0,1));
-              LinearLayout bottom = new LinearLayout(this); bottom.setGravity(Gravity.CENTER); bottom.setPadding(8,2,8,2);
-              previous = new Button(this); previous.setText("القناة السابقة"); previous.setOnClickListener(v -> move(-1));
-              next = new Button(this); next.setText("القناة التالية"); next.setOnClickListener(v -> move(1));
-              status = new TextView(this); status.setTextColor(Color.WHITE); status.setPadding(10,0,10,0);
-              bottom.addView(previous); bottom.addView(status,new LinearLayout.LayoutParams(0,-2,1)); bottom.addView(next);
-              root.addView(bottom,new LinearLayout.LayoutParams(-1,-2));
-              setContentView(root);
-            }
-            private void move(int delta) {
-              int target = index + delta;
-              if(target < 0 || target >= channels.size()) return;
-              index = target; loadChannel(index, null, null);
-            }
-            private void loadChannel(int position, String fallbackUrl, String fallbackTitle) {
-              if(player == null || released) return;
-              try {
-                JSONObject item = channels.get(position);
-                String url = item.optString("url", fallbackUrl);
-                String name = item.optString("name", fallbackTitle == null ? "IPTV" : fallbackTitle);
-                if(url == null || url.isEmpty()) throw new IllegalArgumentException("رابط القناة فارغ");
-                title.setText(name); status.setText("جارٍ تحميل القناة…");
-                Uri uri = Uri.parse(url);
-                String lower = url.toLowerCase();
-                MediaItem.Builder media = new MediaItem.Builder().setUri(uri).setMediaId(url);
-                if(lower.contains(".m3u8") || lower.contains("m3u8?")) media.setMimeType(MimeTypes.APPLICATION_M3U8);
-                else if(lower.contains(".mpd")) media.setMimeType(MimeTypes.APPLICATION_MPD);
-                else if(lower.contains(".ism") || lower.contains(".isml")) media.setMimeType(MimeTypes.APPLICATION_SS);
-                player.setMediaItem(media.build());
-                player.prepare(); player.play();
-                previous.setEnabled(position > 0); next.setEnabled(position < channels.size()-1);
-              } catch(Exception error) { status.setText("تعذر تحميل القناة"); }
-            }
-            @Override protected void onDestroy() {
-              released = true;
-              if(playerView != null) playerView.setPlayer(null);
-              if(player != null) { player.release(); player = null; }
-              super.onDestroy();
-            }
-          }
+package com.siomsiom2014.iptvnext2026;
+import android.app.Activity;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.View;
+import android.view.Gravity;
+import android.view.Window;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.graphics.Color;
+import android.content.pm.ActivityInfo;
+import android.net.Uri;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.MimeTypes;
+import androidx.media3.common.PlaybackException;
+import androidx.media3.common.Player;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.DefaultLoadControl;
+import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.ui.PlayerView;
+import java.util.ArrayList;
+public class PlayerActivity extends Activity {
+  private ExoPlayer player;
+  private PlayerView playerView;
+  private TextView title, status;
+  private Button previous, next;
+  private final ArrayList<JSONObject> channels = new ArrayList<>();
+  private int index = 0;
+  private boolean released = false;
+  private FrameLayout root;
+  private void immersive() {
+    Window w = getWindow();
+    w.setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
+    if (Build.VERSION.SDK_INT >= 28) {
+      WindowManager.LayoutParams lp = w.getAttributes();
+      lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+      w.setAttributes(lp);
+    }
+    final int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+      | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+      | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+      | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
+    w.getDecorView().setSystemUiVisibility(flags);
+    if (Build.VERSION.SDK_INT >= 30) {
+      w.getInsetsController().hide(android.view.WindowInsets.Type.statusBars() | android.view.WindowInsets.Type.navigationBars());
+      w.getInsetsController().setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+    }
+  }
+  @Override public void onCreate(Bundle state) {
+    super.onCreate(state);
+    immersive();
+    setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+    buildUi();
+    try {
+      JSONArray data = new JSONArray(getIntent().getStringExtra("channels") == null ? "[]" : getIntent().getStringExtra("channels"));
+      for(int i=0;i<data.length();i++) channels.add(data.getJSONObject(i));
+    } catch(Exception ignored) {}
+    index = Math.max(0, Math.min(getIntent().getIntExtra("index",0), Math.max(0,channels.size()-1)));
+    String firstUrl = getIntent().getStringExtra("url");
+    String firstTitle = getIntent().getStringExtra("title");
+    if(channels.isEmpty() && firstUrl != null) {
+      JSONObject item = new JSONObject();
+      try { item.put("url",firstUrl); item.put("name",firstTitle == null ? "IPTV NEXT 2026" : firstTitle); channels.add(item); } catch(Exception ignored) {}
+    }
+    DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
+      .setBufferDurationsMs(12000, 45000, 900, 2500).build();
+    DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
+      .setUserAgent("IPTV-NEXT-2026/1.0 (Android Media3)")
+      .setConnectTimeoutMs(8000).setReadTimeoutMs(15000)
+      .setAllowCrossProtocolRedirects(true);
+    player = new ExoPlayer.Builder(this)
+      .setLoadControl(loadControl)
+      .setMediaSourceFactory(new DefaultMediaSourceFactory(http))
+      .build();
+    playerView.setPlayer(player);
+    player.addListener(new Player.Listener() {
+      @Override public void onPlaybackStateChanged(int playbackState) {
+        if(playbackState == Player.STATE_BUFFERING) status.setText("جارٍ تحميل البث…");
+        else if(playbackState == Player.STATE_READY) status.setText("البث جاهز");
+        else if(playbackState == Player.STATE_ENDED) status.setText("انتهى البث");
+      }
+      @Override public void onPlayerError(PlaybackException error) {
+        status.setText("تعذر تشغيل هذه القناة: " + error.getMessage());
+      }
+    });
+    loadChannel(index, firstUrl, firstTitle);
+  }
+  private void buildUi() {
+    root = new FrameLayout(this);
+    root.setBackgroundColor(Color.BLACK);
+    playerView = new PlayerView(this);
+    playerView.setUseController(true);
+    playerView.setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS);
+    playerView.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT);
+    root.addView(playerView, new FrameLayout.LayoutParams(-1,-1));
+    LinearLayout top = new LinearLayout(this);
+    top.setGravity(Gravity.CENTER_VERTICAL);
+    top.setPadding(12,4,12,4);
+    top.setBackgroundColor(0x66000000);
+    title = new TextView(this);
+    title.setTextColor(Color.WHITE);
+    title.setTextSize(15);
+    title.setSingleLine(true);
+    top.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+    Button close = new Button(this);
+    close.setText("✕");
+    close.setTextColor(Color.WHITE);
+    close.setBackgroundColor(0x66000000);
+    close.setOnClickListener(v -> finish());
+    top.addView(close,new LinearLayout.LayoutParams(-2,-2));
+    FrameLayout.LayoutParams topLp = new FrameLayout.LayoutParams(-1,-2,Gravity.TOP);
+    root.addView(top,topLp);
+    LinearLayout bottom = new LinearLayout(this);
+    bottom.setGravity(Gravity.CENTER);
+    bottom.setPadding(8,2,8,2);
+    bottom.setBackgroundColor(0x55000000);
+    previous = new Button(this);
+    previous.setText("‹ السابقة");
+    previous.setOnClickListener(v -> move(-1));
+    next = new Button(this);
+    next.setText("التالية ›");
+    next.setOnClickListener(v -> move(1));
+    status = new TextView(this);
+    status.setTextColor(Color.WHITE);
+    status.setGravity(Gravity.CENTER);
+    status.setPadding(8,0,8,0);
+    bottom.addView(previous);
+    bottom.addView(status,new LinearLayout.LayoutParams(0,-2,1));
+    bottom.addView(next);
+    FrameLayout.LayoutParams bottomLp = new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM);
+    root.addView(bottom,bottomLp);
+    setContentView(root);
+  }
+  private void move(int delta) {
+    int target = index + delta;
+    if(target < 0 || target >= channels.size()) return;
+    index = target;
+    loadChannel(index, null, null);
+  }
+  private void loadChannel(int position, String fallbackUrl, String fallbackTitle) {
+    if(player == null || released) return;
+    try {
+      JSONObject item = channels.get(position);
+      String url = item.optString("url", fallbackUrl);
+      String name = item.optString("name", fallbackTitle == null ? "IPTV" : fallbackTitle);
+      if(url == null || url.isEmpty()) throw new IllegalArgumentException("رابط القناة فارغ");
+      title.setText(name);
+      status.setText("جارٍ تحميل القناة…");
+      Uri uri = Uri.parse(url);
+      String lower = url.toLowerCase();
+      MediaItem.Builder media = new MediaItem.Builder().setUri(uri).setMediaId(url);
+      if(lower.contains(".m3u8") || lower.contains("m3u8?")) media.setMimeType(MimeTypes.APPLICATION_M3U8);
+      else if(lower.contains(".mpd")) media.setMimeType(MimeTypes.APPLICATION_MPD);
+      else if(lower.contains(".ism") || lower.contains(".isml")) media.setMimeType(MimeTypes.APPLICATION_SS);
+      player.setMediaItem(media.build());
+      player.prepare();
+      player.play();
+      previous.setEnabled(position > 0);
+      next.setEnabled(position < channels.size()-1);
+    } catch(Exception error) {
+      status.setText("تعذر تحميل القناة");
+    }
+  }
+  @Override public void onWindowFocusChanged(boolean hasFocus) {
+    super.onWindowFocusChanged(hasFocus);
+    if(hasFocus) immersive();
+  }
+  @Override protected void onDestroy() {
+    released = true;
+    if(playerView != null) playerView.setPlayer(null);
+    if(player != null) { player.release(); player = null; }
+    super.onDestroy();
+  }
+}
           EOF
           cat > android/app/src/main/java/com/siomsiom2014/iptvnext2026/ExternalPlayerPlugin.java <<'EOF'
           package com.siomsiom2014.iptvnext2026;
