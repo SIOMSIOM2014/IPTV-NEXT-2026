@@ -23,7 +23,7 @@ jobs:
           set -e
           mkdir -p www
           for file in index.html app.css app.js manifest.webmanifest sw.js; do
-            curl --fail --location --retry 3 "https://raw.githubusercontent.com/SIOMSIOM2014/IPTV-NEXT-2026/main/$file" --output "www/$file"
+            curl --fail --location --retry 3 "https://raw.githubusercontent.com/SIOMSIOM2014/IPTV-NEXT-2026/${GITHUB_SHA}/$file" --output "www/$file"
           done
       - name: Create Capacitor Android wrapper
         run: |
