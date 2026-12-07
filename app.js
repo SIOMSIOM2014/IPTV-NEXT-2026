@@ -205,11 +205,15 @@ function openPlayer(url,name){
   if(window.hlsInstance){window.hlsInstance.destroy();window.hlsInstance=null}
   video.pause();video.removeAttribute("src");video.load();
   const hlsLike=/\.m3u8?(?:$|[?#])/i.test(url)||!/\.([a-z0-9]{2,5})(?:$|[?#])/i.test(url);
-  if(window.Hls&&Hls.isSupported()&&hlsLike){
+  const usingHls=!!(window.Hls&&Hls.isSupported()&&hlsLike);
+  if(usingHls){
     const instance=new Hls({enableWorker:true,capLevelToPlayerSize:true});
     window.hlsInstance=instance;
     instance.on(Hls.Events.SUBTITLE_TRACKS_UPDATED,applyArabicSubtitle);
-    instance.on(Hls.Events.MANIFEST_PARSED,applyArabicSubtitle);
+    instance.on(Hls.Events.MANIFEST_PARSED,()=>{
+      applyArabicSubtitle();
+      video.play().catch(()=>{if(state.autoExternal)openExternal(url,name)});
+    });
     instance.on(Hls.Events.ERROR,(event,data)=>{
       if(data&&data.fatal){
         $("#subtitleStatus").textContent="تعذر تحميل البث أو مساراته.";
@@ -221,8 +225,8 @@ function openPlayer(url,name){
     instance.attachMedia(video);
   }else{
     video.src=url;
+    video.play().catch(()=>{if(state.autoExternal)openExternal(url,name)});
   }
-  video.play().catch(()=>{if(state.autoExternal)openExternal(url,name)});
   clearTimeout(state.fallbackTimer);
   if(state.autoExternal)state.fallbackTimer=setTimeout(()=>{
     if(video.paused||video.readyState<2)openExternal(url,name);
