@@ -192,6 +192,16 @@ function applyArabicSubtitle(){
       found=true;
     }
   }
+  // Shaka Player: select the Arabic text track when available and control its visibility.
+  if(activeShakaPlayer){
+    try{
+      const tracks=activeShakaPlayer.getTextTracks()||[];
+      const arabicTrack=tracks.find(isArabicTrack);
+      if(arabicTrack&&enabled)activeShakaPlayer.selectTextTrack(arabicTrack);
+      activeShakaPlayer.setTextTrackVisibility(!!(enabled&&arabicTrack));
+      found=found||!!arabicTrack;
+    }catch(error){console.warn("Shaka subtitle selection unavailable",error)}
+  }
   for(const track of Array.from(video.textTracks||[])){
     if(isArabicTrack(track)){
       track.mode=enabled?"showing":"disabled";
@@ -262,7 +272,22 @@ function runPlaybackEngine(engine,url,attemptId){
           if(!loaded||attemptId!==playerAttemptId||finished||!window.shaka||!shaka.Player.isBrowserSupported()){finish(false);return}
           const player=new shaka.Player(video);
           activeShakaPlayer=player;
-          player.addEventListener("error",()=>finish(false));
+          player.addEventListener("error",event=>{
+            const detail=event&&event.detail;
+            console.warn("Shaka playback error",detail||event);
+            finish(false);
+          });
+          // Adaptive streaming and bounded retry/buffering settings for variable mobile networks.
+          player.configure({
+            abr:{enabled:true,defaultBandwidthEstimate:1200000},
+            streaming:{
+              bufferingGoal:18,
+              rebufferingGoal:3,
+              bufferBehind:30,
+              retryParameters:{maxAttempts:3,baseDelay:500,backoffFactor:2,fuzzFactor:0.5,timeout:12000}
+            },
+            manifest:{retryParameters:{maxAttempts:3,baseDelay:500,backoffFactor:2,fuzzFactor:0.5,timeout:12000}}
+          });
           await player.load(url);
           if(attemptId!==playerAttemptId||finished){finish(false);return}
           applyArabicSubtitle();
@@ -298,8 +323,12 @@ async function openPlayer(url,name){
   await clearPlaybackEngine();
   if(attemptId!==playerAttemptId)return;
   video.onplaying=()=>{clearTimeout(state.fallbackTimer);$("#externalStatus").textContent="تم تشغيل القناة بنجاح."};
-  const hlsLike=/\.m3u8?(?:$|[?#])/i.test(url)||!/\.([a-z0-9]{2,5})(?:$|[?#])/i.test(url);
-  const engines=hlsLike?["hls.js","Shaka","HLS الأصلي"]:["مشغل الفيديو"];
+  const cleanUrl=String(url).split(/[?#]/)[0].toLowerCase();
+  const isDash=/\.mpd$/.test(cleanUrl);
+  const isHls=/\.m3u8?$/.test(cleanUrl);
+  const hasKnownFileExtension=/\.[a-z0-9]{2,5}$/.test(cleanUrl);
+  // Shaka is tried first for DASH; HLS.js remains first for HLS, with Shaka as its fallback.
+  const engines=isDash?["Shaka","مشغل الفيديو"]:isHls?["hls.js","Shaka","HLS الأصلي"]:!hasKnownFileExtension?["hls.js","Shaka","HLS الأصلي"]:["مشغل الفيديو"];
   let started=false;
   for(let i=0;i<engines.length;i++){
     if(attemptId!==playerAttemptId)return;
