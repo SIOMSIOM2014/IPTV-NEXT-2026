@@ -186,7 +186,7 @@ jobs:
                   else if(playbackState == Player.STATE_ENDED) status.setText("انتهى البث");
                 }
                 @Override public void onPlayerError(PlaybackException error) {
-                  status.setText("تعذر تشغيل هذه القناة: " + error.errorCodeName);
+                  status.setText("تعذر تشغيل هذه القناة: " + error.getMessage());
                 }
               });
               loadChannel(index, firstUrl, firstTitle);
