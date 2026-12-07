@@ -160,18 +160,33 @@ $("#searchInput").oninput=render;["#groupFilter","#countryFilter","#languageFilt
 $("#favoritesOnly").onclick=()=>{state.favoritesOnly=!state.favoritesOnly;$("#favoritesOnly").classList.toggle("fav",state.favoritesOnly);render()};
 $("#channelList").addEventListener("click",e=>{const fav=e.target.closest("[data-fav]");if(fav){const url=fav.dataset.fav;state.favorites.has(url)?state.favorites.delete(url):state.favorites.add(url);localStorage.setItem("iptv-next-favorites",JSON.stringify([...state.favorites]));render();return}const external=e.target.closest("[data-external]");if(external){openExternal(external.dataset.external,external.dataset.name);return}const play=e.target.closest(".channel[data-play]");if(play)openPlayer(play.dataset.play,play.dataset.name)});
 $("#channelList").addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches(".channel[data-play]")){e.preventDefault();openPlayer(e.target.dataset.play,e.target.dataset.name)}});
-function openExternal(url,name){
-  const selected=state.externalPlayer||"vlc";
-  const packages={vlc:"org.videolan.vlc",mx:"com.mxtech.videoplayer.ad",playit:"com.playit.videoplayer"};
-  $("#externalStatus").textContent="جارٍ فتح القناة عبر "+playerLabel(selected)+"…";
-  if(!/^https?:\/\//i.test(url)){window.open(url,"_blank","noopener");return}
+async function openExternal(url,name){
+  const selected=state.externalPlayer||"auto";
+  if(!/^https?:\/\//i.test(url)){
+    $("#externalStatus").textContent="رابط القناة غير صالح للتشغيل الخارجي.";
+    return;
+  }
+  $("#externalStatus").textContent="جارٍ إرسال القناة إلى "+playerLabel(selected)+"…";
+  const plugin=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.ExternalPlayer;
+  if(plugin&&typeof plugin.open==="function"){
+    try{
+      const result=await plugin.open({url:String(url),title:String(name||"IPTV NEXT 2026"),player:selected});
+      $("#externalStatus").textContent="تم إرسال القناة إلى "+(result&&result.player?result.player:playerLabel(selected))+". إذا لم يبدأ البث، فقد لا يدعم التطبيق صيغة هذا الرابط.";
+      return;
+    }catch(error){
+      $("#externalStatus").textContent="تعذر فتح التطبيق المحدد: "+String(error&&error.message||error);
+      return;
+    }
+  }
+  // Browser/PWA fallback. Android APK uses the native Capacitor plugin above.
+  const packages={vlc:"org.videolan.vlc",mx:"com.mxtech.videoplayer.ad",xplayer:"video.player.videoplayer"};
   const scheme=url.slice(0,url.indexOf("://"));
   const target=url.slice(url.indexOf("://")+3);
   const pkg=packages[selected];
-  const intent="intent://"+target+"#Intent;scheme="+scheme+";type=video/*;"+(pkg?"package="+pkg+";":"")+"S.title="+encodeURIComponent(name)+";S.browser_fallback_url="+encodeURIComponent(url)+";end";
+  const intent="intent://"+target+"#Intent;scheme="+scheme+";type=video/*;"+(pkg?"package="+pkg+";":"")+"S.title="+encodeURIComponent(name||"IPTV NEXT 2026")+";S.browser_fallback_url="+encodeURIComponent(url)+";end";
   window.location.href=intent;
 }
-function playerLabel(p){return ({auto:"اختيار تلقائي للمشغل",vlc:"VLC",mx:"MX Player",playit:"PLAYit"})[p]||p}
+function playerLabel(p){return ({auto:"اختيار تلقائي للمشغل",vlc:"VLC",mx:"MX Player",xplayer:"X Player"})[p]||p}
 function isArabicTrack(track){
   const language=String(track.lang||track.language||"").toLowerCase();
   const label=String(track.label||track.name||"").toLowerCase();
