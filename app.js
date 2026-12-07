@@ -28,7 +28,7 @@ function attr(line,key){
 }
 function isGeneralAudienceChannel(meta){
   const text=[meta.name,meta.group,meta.source].join(" ").toLowerCase();
-  const blocked=["adult","xxx","porn","erotic","18+","18 plus","adults only","للبالغين","للكبار","محتوى للكبار"];
+  const blocked=["adult","xxx","porn","erotic","18+","18 plus","adults only","للبالغين","للكبار","محتوى للكبار","gambling","casino","sportsbook","betting","wager","قمار","مراهنات","كازينو"];
   return blocked.some(term=>text.includes(term));
 }
 function parseM3U(text,source){
