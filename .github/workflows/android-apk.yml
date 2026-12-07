@@ -34,7 +34,8 @@ jobs:
           {
             "appId": "com.siomsiom2014.iptvnext2026",
             "appName": "IPTV NEXT 2026",
-            "webDir": "www"
+            "webDir": "www",
+            "plugins": { "CapacitorHttp": { "enabled": true } }
           }
           EOF
           npx cap add android
