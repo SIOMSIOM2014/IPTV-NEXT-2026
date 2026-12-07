@@ -30,3 +30,24 @@ main{width:100%;max-width:1180px;padding:0 12px 18px}.manager{margin:10px 0;back
 .channels{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:7px;align-items:stretch}.channel{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;min-width:0;min-height:68px;aspect-ratio:1.08/1;padding:5px;background:#303030;border:1px solid #414141;border-radius:9px;overflow:hidden;cursor:pointer}.channel .logo{display:block;width:100%;height:43px;max-width:100%;object-fit:contain;background:transparent;padding:1px;border-radius:4px}.channel .logo-fallback{display:grid;place-items:center;width:100%;height:43px;font-weight:900;font-size:18px;color:#f4f4f4;overflow:hidden}.channel .channel-name{display:block;width:100%;font-size:9px;line-height:1.1;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#eee}.channel .meta{display:none}.channel .channel-actions{position:absolute;inset:3px 3px auto auto;display:flex;gap:2px;opacity:0;transition:opacity .15s}.channel:hover .channel-actions,.channel:focus-within .channel-actions{opacity:1}.channel button,.channel button.external-round{width:21px;height:21px;min-width:21px;padding:0;border-radius:50%;font-size:11px;background:#111d;color:white}.channel button.fav{color:#ffd76b}
 .inline-player{margin:16px 0 10px;padding:12px;background:#171717;border:1px solid #3b3b3b;border-radius:12px;scroll-margin-top:12px}.inline-player[hidden]{display:none}.inline-player video{display:block;width:100%;max-height:58vh;aspect-ratio:16/9;object-fit:contain;background:#000;border-radius:8px;margin:10px auto 0}.inline-player .player-head{position:static;background:transparent}.inline-player .player-controls{justify-content:flex-start}
 @media(max-width:600px){main{padding:0 9px 14px}.topbar{padding:10px 12px}.channel-toolbar{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:9px 0}.channel-toolbar input{grid-column:1/-1}.channels{grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:6px}.channel{min-height:62px;padding:4px;border-radius:8px}.channel .logo,.channel .logo-fallback{height:39px}.channel .channel-name{font-size:8px}.channel .channel-actions{opacity:1}.channel button,.channel button.external-round{width:18px;height:18px;min-width:18px;font-size:10px}.manager .hero{padding:12px}.manager .actions>*{flex:1 1 46%}}
+
+/* Minimal channel-first screen: search + full-screen logo wall */
+.topbar,.manager,.stats,#shownNote,.rights-note,footer,.channel-toolbar select,.channel-toolbar button{display:none!important}
+main{width:100%;max-width:none;padding:0 7px 12px;margin:0}
+.channel-toolbar{position:sticky;top:0;z-index:20;display:block;margin:0 -7px 7px;padding:8px 9px;background:#090909;border-bottom:1px solid #252525}
+.channel-toolbar input{display:block;width:100%;height:43px;background:#242424;color:#fff;border:1px solid #414141;border-radius:10px;padding:0 14px;font-size:15px;outline:none}
+.channel-toolbar input:focus{border-color:#7b7b7b}
+.channels{grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:5px}
+.channel{aspect-ratio:1/1;min-height:0;padding:4px;background:#303030;border:1px solid #414141;border-radius:8px}
+.channel .logo,.channel .logo-fallback{height:calc(100% - 13px);min-height:35px;max-height:58px}
+.channel .channel-name{font-size:8px}
+.channel .channel-actions{display:none!important}
+.inline-player{position:fixed;inset:0;z-index:1000;margin:0;padding:12px;background:#050505;border:0;border-radius:0;display:flex;flex-direction:column;justify-content:center;overflow:auto}
+.inline-player[hidden]{display:none!important}
+.inline-player .player-head{position:absolute;top:env(safe-area-inset-top,0);left:0;right:0;padding:12px;background:#101010}
+.inline-player video{width:100%;height:auto;max-height:75dvh;aspect-ratio:16/9;margin:auto 0;object-fit:contain}
+.inline-player .player-controls{justify-content:center}
+.inline-player>.hint{display:none}
+body.playing-channel{overflow:hidden}
+body.playing-channel .channel-toolbar,body.playing-channel #channelList{visibility:hidden}
+@media(max-width:600px){main{padding:0 5px 8px}.channel-toolbar{margin:0 -5px 5px;padding:7px}.channels{grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:4px}.channel{border-radius:7px}.channel .logo,.channel .logo-fallback{max-height:52px}.channel .channel-name{font-size:7px}.inline-player{padding:8px}.inline-player video{max-height:70dvh}}
