@@ -39,6 +39,19 @@ jobs:
           }
           EOF
           npx cap add android
+          # Allow Android 11+ package visibility checks to find VLC before launching it.
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          content = manifest.read_text()
+          if 'org.videolan.vlc' not in content:
+              marker = "    <application"
+              if marker not in content:
+                  raise SystemExit("AndroidManifest.xml has no application element")
+              queries = '    <queries>\n        <package android:name="org.videolan.vlc" />\n    </queries>\n\n'
+              content = content.replace(marker, queries + marker, 1)
+              manifest.write_text(content)
+          PY
           npx cap sync android
           mkdir -p android/app/src/main/java/com/siomsiom2014/iptvnext2026
           cat > android/app/src/main/java/com/siomsiom2014/iptvnext2026/MainActivity.java <<'EOF'
