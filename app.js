@@ -333,3 +333,4 @@ $("#langBtn").onclick=()=>{state.lang=state.lang==="ar"?"en":"ar";document.docum
 document.querySelectorAll("[data-i18n]").forEach(el=>{el.textContent=t(el.dataset.i18n)});document.querySelectorAll("[data-i18n-placeholder]").forEach(el=>el.placeholder=t(el.dataset.i18nPlaceholder));
 if("serviceWorker"in navigator&&location.protocol!=="file:")window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
 (async()=>{await loadCache();await syncSources(false);setInterval(()=>syncSources(true),24*60*60*1000)})();
+// Rebuild trigger for the VLC-only Android package.
