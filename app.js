@@ -15,6 +15,7 @@ en:{ready:"Public sources ready to sync",headline:"Your channels and sources in 
 };
 function t(k){return words[state.lang][k]||k}
 function say(k){$("#status").textContent=t(k)}
+function setChannelSearchState(mode){const btn=$("#searchToggle");if(!btn)return;btn.classList.remove("is-searching","search-found","search-failed");if(mode==="searching"){btn.classList.add("is-searching");btn.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9A7 7 0 0 1 18 6l2 2M4 16l2 2a7 7 0 0 0 12.4-3"/></svg>';btn.setAttribute("aria-label","جارٍ البحث عن القنوات");}else{btn.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path></svg>';btn.setAttribute("aria-label","إظهار البحث");if(mode==="found")btn.classList.add("search-found");if(mode==="failed")btn.classList.add("search-failed");if(mode!=="idle")setTimeout(()=>btn.classList.remove("search-found","search-failed"),1400);}}
 function showSearchNotice(message,loading=false){const el=$("#searchNotice");if(!el)return;el.hidden=false;el.classList.toggle("is-loading",loading);el.innerHTML=loading?'<span class="search-spinner" aria-hidden="true"></span><span></span>':'<span class="notice-check" aria-hidden="true">✓</span><span></span>';el.lastElementChild.textContent=message;el.setAttribute("role","status");el.setAttribute("aria-live","polite")}
 function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,DB_VERSION);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains(STORE))req.result.createObjectStore(STORE,{keyPath:"url"})};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
 async function saveCache(){try{const db=await openDB();await new Promise((resolve,reject)=>{const tx=db.transaction(STORE,"readwrite"),store=tx.objectStore(STORE);store.clear();for(const c of state.channels)store.put(c);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});db.close();localStorage.setItem("iptv-next-last-sync",String(Date.now()))}catch(e){console.warn("Local cache unavailable",e)}}
@@ -82,6 +83,7 @@ async function syncSources(force=false){
     return;
   }
   state.syncing=true;
+  setChannelSearchState("searching");
   $("#syncBtn").disabled=true;
   const downloadBtn=$("#downloadBtn");if(downloadBtn)downloadBtn.disabled=true;
   say("syncing");
@@ -111,8 +113,10 @@ async function syncSources(force=false){
     $("#sourceStatus").textContent=good+" "+t("sourceDone")+" • "+bad+" "+t("sourceFail")+" • "+state.channels.length+" قناة إجمالاً";
     say(good?"loaded":"refreshNeeded");
     showSearchNotice(good?"اكتمل التحميل: تم استخراج "+results.reduce((n,r)=>n+(r.ok?r.count:0),0)+" قناة من المصادر، والموجود الآن "+state.channels.length+" قناة بعد إزالة التكرار.":"انتهى الفحص لكن لم يتم استخراج قنوات. راجع تفاصيل فشل المصادر أدناه.",false);
+    setChannelSearchState(state.channels.length>0?"found":"failed");
     if($("#exportBtn"))$("#exportBtn").disabled=state.channels.length===0;
   }catch(error){
+    setChannelSearchState("failed");
     showSearchNotice("تعذر إكمال التحميل: "+String(error.message||error),false);
     $("#status").textContent=String(error.message||error);
   }finally{
