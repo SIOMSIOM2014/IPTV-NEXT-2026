@@ -20,7 +20,11 @@ function showSearchNotice(message,loading=false){const el=$("#searchNotice");if(
 function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,DB_VERSION);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains(STORE))req.result.createObjectStore(STORE,{keyPath:"url"})};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
 async function saveCache(){try{const db=await openDB();await new Promise((resolve,reject)=>{const tx=db.transaction(STORE,"readwrite"),store=tx.objectStore(STORE);store.clear();for(const c of state.channels)store.put(c);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});db.close();localStorage.setItem("iptv-next-last-sync",String(Date.now()))}catch(e){console.warn("Local cache unavailable",e)}}
 async function loadCache(){try{const db=await openDB();const rows=await new Promise((resolve,reject)=>{const req=db.transaction(STORE).objectStore(STORE).getAll();req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});db.close();if(rows.length){state.channels=rows;render();say("cached")}}catch(e){console.warn("Cache read failed",e)}}
-function attr(line,key){const re=new RegExp("(?:^|\\s)"+key+"=[\"']([^\"']*)[\"']","i");return(line.match(re)||[])[1]||""}
+function attr(line,key){
+  const re=new RegExp("(?:^|\\s)"+key+"\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s,]+))","i");
+  const match=line.match(re);
+  return match?(match[1]||match[2]||match[3]||"").trim():"";
+}
 function isGeneralAudienceChannel(meta){
   const text=[meta.name,meta.group,meta.source].join(" ").toLowerCase();
   const blocked=["adult","xxx","porn","erotic","18+","18 plus","adults only","للبالغين","للكبار","محتوى للكبار"];
@@ -33,7 +37,7 @@ function parseM3U(text,source){
     const line=raw.trim();
     if(line.startsWith("#EXTINF")){
       const comma=line.indexOf(",");
-      meta={name:comma>=0?line.slice(comma+1).trim():"",logo:attr(line,"tvg-logo"),group:attr(line,"group-title")||"Other",country:attr(line,"tvg-country"),language:attr(line,"tvg-language"),tvgId:attr(line,"tvg-id"),source};
+      meta={name:attr(line,"tvg-name")||(comma>=0?line.slice(comma+1).trim():""),logo:attr(line,"tvg-logo"),group:attr(line,"group-title")||"Other",country:attr(line,"tvg-country"),language:attr(line,"tvg-language"),tvgId:attr(line,"tvg-id"),source};
     }else if(line&&!line.startsWith("#")&&/^https?:\/\//i.test(line)){
       if(!isGeneralAudienceChannel(meta))out.push({name:meta.name||line,logo:meta.logo,group:meta.group||"Other",country:meta.country||"",language:meta.language||"",tvgId:meta.tvgId||"",source:meta.source||source,url:line});
       meta={};
@@ -154,10 +158,84 @@ $("#exportBtn").onclick=exportChannels;
 $("#searchToggle").addEventListener("click",()=>{const input=$("#searchInput"),toolbar=$(".channel-toolbar"),opening=input.hidden;input.hidden=!opening;toolbar.classList.toggle("search-open",opening);$("#searchToggle").setAttribute("aria-expanded",String(opening));$("#searchToggle").setAttribute("aria-label",opening?"إخفاء البحث":"إظهار البحث");if(opening)input.focus();else{input.value="";render()}});
 $("#searchInput").oninput=render;["#groupFilter","#countryFilter","#languageFilter"].forEach(id=>$(id).onchange=render);
 $("#favoritesOnly").onclick=()=>{state.favoritesOnly=!state.favoritesOnly;$("#favoritesOnly").classList.toggle("fav",state.favoritesOnly);render()};
-$("#channelList").addEventListener("click",e=>{const fav=e.target.closest("[data-fav]");if(fav){const url=fav.dataset.fav;state.favorites.has(url)?state.favorites.delete(url):state.favorites.add(url);localStorage.setItem("iptv-next-favorites",JSON.stringify([...state.favorites]));render();return}const external=e.target.closest("[data-external]");if(external){openExternal(external.dataset.external,external.dataset.name);return}const play=e.target.closest(".channel[data-play]");if(play)openPlayer(play.dataset.play,play.dataset.name)});\n$("#channelList").addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches(".channel[data-play]")){e.preventDefault();openPlayer(e.target.dataset.play,e.target.dataset.name)}});
+$("#channelList").addEventListener("click",e=>{const fav=e.target.closest("[data-fav]");if(fav){const url=fav.dataset.fav;state.favorites.has(url)?state.favorites.delete(url):state.favorites.add(url);localStorage.setItem("iptv-next-favorites",JSON.stringify([...state.favorites]));render();return}const external=e.target.closest("[data-external]");if(external){openExternal(external.dataset.external,external.dataset.name);return}const play=e.target.closest(".channel[data-play]");if(play)openPlayer(play.dataset.play,play.dataset.name)});
+$("#channelList").addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches(".channel[data-play]")){e.preventDefault();openPlayer(e.target.dataset.play,e.target.dataset.name)}});
 function openExternal(url,name){$("#externalStatus").textContent="تعذر التشغيل الداخلي؛ جارٍ البحث عن مشغّل متوافق…";if(!(url.startsWith("http://")||url.startsWith("https://"))){window.open(url,"_blank","noopener");return}const scheme=url.slice(0,url.indexOf("://"));const target=url.slice(url.indexOf("://")+3);const intent="intent://"+target+"#Intent;scheme="+scheme+";type=video/*;S.title="+encodeURIComponent(name)+";S.browser_fallback_url="+encodeURIComponent(url)+";end";window.location.href=intent}
 function playerLabel(p){return ({vlc:"VLC",mx:"MX Player",xplayer:"XPlayer",system:"مشغل النظام"})[p]||p}
-function openPlayer(url,name){const video=$("#videoPlayer");$("#playingTitle").textContent=name;video.dataset.streamUrl=url;$("#externalStatus").textContent="";$("#inlinePlayer").hidden=false;document.body.classList.add("playing-channel");if(!history.state||!history.state.iptvPlayer){history.pushState({iptvPlayer:true},"","#player")}if(window.hlsInstance){window.hlsInstance.destroy();window.hlsInstance=null}video.pause();video.removeAttribute("src");if(window.Hls&&Hls.isSupported()&&/\.m3u8?(?:$|\?)/i.test(url)){window.hlsInstance=new Hls();window.hlsInstance.loadSource(url);window.hlsInstance.attachMedia(video)}else video.src=url;video.play().catch(()=>{if(state.autoExternal)openExternal(url,name)});clearTimeout(state.fallbackTimer);if(state.autoExternal)state.fallbackTimer=setTimeout(()=>{if(video.paused||video.readyState<2)openExternal(url,name)},12000);video.onplaying=()=>clearTimeout(state.fallbackTimer);video.onerror=()=>{clearTimeout(state.fallbackTimer);if(state.autoExternal)openExternal(url,name)}}
+function isArabicTrack(track){
+  const language=String(track.lang||track.language||"").toLowerCase();
+  const label=String(track.label||track.name||"").toLowerCase();
+  return language==="ar"||language.startsWith("ar-")||language.startsWith("ara")||
+    label.includes("arabic")||label.includes("عربي")||label.includes("العربية");
+}
+function applyArabicSubtitle(){
+  const video=$("#videoPlayer"),toggle=$("#arSub"),status=$("#subtitleStatus");
+  if(!video||!toggle)return;
+  const enabled=toggle.checked;
+  let found=false;
+  if(window.hlsInstance){
+    const tracks=window.hlsInstance.subtitleTracks||[];
+    const index=tracks.findIndex(isArabicTrack);
+    window.hlsInstance.subtitleDisplay=enabled;
+    if(index>=0){
+      window.hlsInstance.subtitleTrack=enabled?index:-1;
+      found=true;
+    }
+  }
+  for(const track of Array.from(video.textTracks||[])){
+    if(isArabicTrack(track)){
+      track.mode=enabled?"showing":"disabled";
+      found=true;
+    }else if(track.mode==="showing"){
+      track.mode="disabled";
+    }
+  }
+  if(status)status.textContent=!enabled?"الترجمة متوقفة":found?"تم تفعيل الترجمة العربية المتاحة":"لا يوجد مسار ترجمة عربية معلن لهذا البث.";
+}
+function openPlayer(url,name){
+  const video=$("#videoPlayer");
+  $("#playingTitle").textContent=name;
+  video.dataset.streamUrl=url;
+  $("#externalStatus").textContent="";
+  $("#arSub").checked=true;
+  $("#subtitleStatus").textContent="جارٍ البحث عن مسار ترجمة عربية…";
+  $("#inlinePlayer").hidden=false;
+  document.body.classList.add("playing-channel");
+  if(!history.state||!history.state.iptvPlayer)history.pushState({iptvPlayer:true},"","#player");
+  if(window.hlsInstance){window.hlsInstance.destroy();window.hlsInstance=null}
+  video.pause();video.removeAttribute("src");video.load();
+  const hlsLike=/\.m3u8?(?:$|[?#])/i.test(url)||!/\.([a-z0-9]{2,5})(?:$|[?#])/i.test(url);
+  if(window.Hls&&Hls.isSupported()&&hlsLike){
+    const instance=new Hls({enableWorker:true,capLevelToPlayerSize:true});
+    window.hlsInstance=instance;
+    instance.on(Hls.Events.SUBTITLE_TRACKS_UPDATED,applyArabicSubtitle);
+    instance.on(Hls.Events.MANIFEST_PARSED,applyArabicSubtitle);
+    instance.on(Hls.Events.ERROR,(event,data)=>{
+      if(data&&data.fatal){
+        $("#subtitleStatus").textContent="تعذر تحميل البث أو مساراته.";
+        clearTimeout(state.fallbackTimer);
+        if(state.autoExternal)openExternal(url,name);
+      }
+    });
+    instance.loadSource(url);
+    instance.attachMedia(video);
+  }else{
+    video.src=url;
+  }
+  video.play().catch(()=>{if(state.autoExternal)openExternal(url,name)});
+  clearTimeout(state.fallbackTimer);
+  if(state.autoExternal)state.fallbackTimer=setTimeout(()=>{
+    if(video.paused||video.readyState<2)openExternal(url,name);
+  },12000);
+  video.onplaying=()=>clearTimeout(state.fallbackTimer);
+  video.onerror=()=>{
+    clearTimeout(state.fallbackTimer);
+    if(state.autoExternal)openExternal(url,name);
+  };
+  applyArabicSubtitle();
+}
+$("#arSub").addEventListener("change",applyArabicSubtitle);
+$("#videoPlayer").addEventListener("loadedmetadata",applyArabicSubtitle);
 $("#externalFromPlayer").onclick=()=>openExternal($("#videoPlayer").dataset.streamUrl||$("#videoPlayer").currentSrc||$("#videoPlayer").src,$("#playingTitle").textContent);$("#externalPlayerSelect").value=state.externalPlayer;$("#autoExternal").checked=state.autoExternal;$("#externalPlayerSelect").onchange=e=>{state.externalPlayer=e.target.value;localStorage.setItem("iptv-next-player",state.externalPlayer)};$("#autoExternal").onchange=e=>{state.autoExternal=e.target.checked;localStorage.setItem("iptv-next-auto-external",String(state.autoExternal))};
 function closePlayerView(fromBack=false){clearTimeout(state.fallbackTimer);const v=$("#videoPlayer");v.pause();v.removeAttribute("src");v.load();if(window.hlsInstance){window.hlsInstance.destroy();window.hlsInstance=null}$("#inlinePlayer").hidden=true;document.body.classList.remove("playing-channel");if(!fromBack&&history.state&&history.state.iptvPlayer)history.back()}$("#closePlayer").onclick=()=>closePlayerView();window.addEventListener("popstate",()=>{if(document.body.classList.contains("playing-channel"))closePlayerView(true)});
 $("#langBtn").onclick=()=>{state.lang=state.lang==="ar"?"en":"ar";document.documentElement.lang=state.lang;document.documentElement.dir=state.lang==="ar"?"rtl":"ltr";document.querySelectorAll("[data-i18n]").forEach(el=>{const k=el.dataset.i18n;el.textContent=t(k)});document.querySelectorAll("[data-i18n-placeholder]").forEach(el=>el.placeholder=t(el.dataset.i18nPlaceholder));render()};
