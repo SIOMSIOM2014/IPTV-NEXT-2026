@@ -90,6 +90,7 @@ jobs:
             }
           }
           EOF
+          cat > android/app/src/main/java/com/siomsiom2014/iptvnext2026/NativePlayerPlugin.java <<'EOF'
           package com.siomsiom2014.iptvnext2026;
           import android.content.Intent;
           import com.getcapacitor.Plugin;
