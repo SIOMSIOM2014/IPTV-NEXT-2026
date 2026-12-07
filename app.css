@@ -6,3 +6,9 @@
 .source-row small{opacity:.85;overflow-wrap:anywhere}
 .source-row.ok{border-inline-start:3px solid #24b47e}
 .source-row.bad{border-inline-start:3px solid #e0a13a}
+
+.search-notice{display:flex;align-items:center;gap:12px;margin-top:12px;padding:13px 15px;border:1px solid #2c8069;border-radius:13px;background:#102d2b;color:#b9ffe5;font-weight:650;font-size:14px;box-shadow:0 8px 24px #0003}
+.search-notice[hidden]{display:none}
+.search-spinner{width:20px;height:20px;flex:0 0 20px;border:3px solid #b9ffe555;border-top-color:#48d6a3;border-radius:50%;animation:iptv-search-spin .8s linear infinite}
+.notice-check{display:grid;place-items:center;width:22px;height:22px;flex:0 0 22px;border-radius:50%;background:#48d6a3;color:#082019}
+@keyframes iptv-search-spin{to{transform:rotate(360deg)}}
