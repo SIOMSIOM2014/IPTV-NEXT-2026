@@ -61,3 +61,13 @@ body.playing-channel .channel-toolbar,body.playing-channel #channelList{visibili
 #searchInput:not([hidden]){display:block;width:min(100%,520px);height:42px;margin:50px auto 2px;padding:0 13px;background:#202020;border:1px solid #48d6a3;border-radius:10px;color:#fff;font-size:15px}
 .channel-toolbar.search-open{min-height:104px}
 @media(max-width:600px){.channel-toolbar{min-height:54px;padding:6px}#searchToggle{top:6px;width:42px;height:42px}#searchInput:not([hidden]){margin-top:48px}}
+
+/* Critical override: the global compact layout hides all toolbar buttons.
+   Keep the search control visible and centered on every screen size. */
+.channel-toolbar #searchToggle{display:grid!important;position:absolute;left:50%;top:7px;transform:translateX(-50%);width:44px;height:44px;min-width:44px;padding:0!important;place-items:center;border:1px solid #48d6a3;border-radius:50%;background:#172438;color:#fff;z-index:5}
+.channel-toolbar #searchToggle svg{display:block;width:24px;height:24px}
+.channel-toolbar #searchInput[hidden]{display:none!important}
+.channel-toolbar #searchInput:not([hidden]){display:block!important;width:min(100%,520px);margin:50px auto 2px}
+.channel-toolbar.search-open{min-height:104px}
+.channel-toolbar:not(.search-open){min-height:58px}
+#channelList .empty:empty{display:none}
