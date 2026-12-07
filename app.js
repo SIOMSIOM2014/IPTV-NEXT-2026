@@ -160,7 +160,17 @@ $("#searchInput").oninput=render;["#groupFilter","#countryFilter","#languageFilt
 $("#favoritesOnly").onclick=()=>{state.favoritesOnly=!state.favoritesOnly;$("#favoritesOnly").classList.toggle("fav",state.favoritesOnly);render()};
 $("#channelList").addEventListener("click",e=>{const fav=e.target.closest("[data-fav]");if(fav){const url=fav.dataset.fav;state.favorites.has(url)?state.favorites.delete(url):state.favorites.add(url);localStorage.setItem("iptv-next-favorites",JSON.stringify([...state.favorites]));render();return}const external=e.target.closest("[data-external]");if(external){openExternal(external.dataset.external,external.dataset.name);return}const play=e.target.closest(".channel[data-play]");if(play)openPlayer(play.dataset.play,play.dataset.name)});
 $("#channelList").addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches(".channel[data-play]")){e.preventDefault();openPlayer(e.target.dataset.play,e.target.dataset.name)}});
-function openExternal(url,name){$("#externalStatus").textContent="تعذر التشغيل الداخلي؛ جارٍ البحث عن مشغّل متوافق…";if(!(url.startsWith("http://")||url.startsWith("https://"))){window.open(url,"_blank","noopener");return}const scheme=url.slice(0,url.indexOf("://"));const target=url.slice(url.indexOf("://")+3);const intent="intent://"+target+"#Intent;scheme="+scheme+";type=video/*;S.title="+encodeURIComponent(name)+";S.browser_fallback_url="+encodeURIComponent(url)+";end";window.location.href=intent}
+function openExternal(url,name){
+  const selected=state.externalPlayer||"vlc";
+  const packages={vlc:"org.videolan.vlc",mx:"com.mxtech.videoplayer.ad",xplayer:"video.player.videoplayer"};
+  $("#externalStatus").textContent="جارٍ فتح القناة عبر "+playerLabel(selected)+"…";
+  if(!/^https?:\/\//i.test(url)){window.open(url,"_blank","noopener");return}
+  const scheme=url.slice(0,url.indexOf("://"));
+  const target=url.slice(url.indexOf("://")+3);
+  const pkg=packages[selected];
+  const intent="intent://"+target+"#Intent;scheme="+scheme+";type=video/*;"+(pkg?"package="+pkg+";":"")+"S.title="+encodeURIComponent(name)+";S.browser_fallback_url="+encodeURIComponent(url)+";end";
+  window.location.href=intent;
+}
 function playerLabel(p){return ({vlc:"VLC",mx:"MX Player",xplayer:"XPlayer",system:"مشغل النظام"})[p]||p}
 function isArabicTrack(track){
   const language=String(track.lang||track.language||"").toLowerCase();
@@ -192,56 +202,130 @@ function applyArabicSubtitle(){
   }
   if(status)status.textContent=!enabled?"الترجمة متوقفة":found?"تم تفعيل الترجمة العربية المتاحة":"لا يوجد مسار ترجمة عربية معلن لهذا البث.";
 }
-function openPlayer(url,name){
+let playerAttemptId=0,shakaLoadPromise=null,activeShakaPlayer=null;
+function loadShakaLibrary(){
+  if(window.shaka)return Promise.resolve(true);
+  if(shakaLoadPromise)return shakaLoadPromise;
+  shakaLoadPromise=new Promise(resolve=>{
+    const script=document.createElement("script");
+    script.src="https://cdn.jsdelivr.net/npm/shaka-player@4.16.12/dist/shaka-player.compiled.js";
+    script.onload=()=>resolve(!!window.shaka);
+    script.onerror=()=>resolve(false);
+    document.head.appendChild(script);
+  });
+  return shakaLoadPromise;
+}
+async function clearPlaybackEngine(){
+  if(window.hlsInstance){try{window.hlsInstance.destroy()}catch{}window.hlsInstance=null}
+  if(activeShakaPlayer){try{await activeShakaPlayer.destroy()}catch{}activeShakaPlayer=null}
   const video=$("#videoPlayer");
+  video.pause();video.removeAttribute("src");video.load();
+}
+function runPlaybackEngine(engine,url,attemptId){
+  const video=$("#videoPlayer");
+  return new Promise(resolve=>{
+    let finished=false,timer=null;
+    const cleanup=()=>{
+      clearTimeout(timer);
+      video.removeEventListener("playing",onPlaying);
+      video.removeEventListener("error",onError);
+    };
+    const finish=ok=>{
+      if(finished)return;
+      finished=true;cleanup();resolve(ok);
+    };
+    const onPlaying=()=>finish(true);
+    const onError=()=>finish(false);
+    video.addEventListener("playing",onPlaying);
+    video.addEventListener("error",onError);
+    timer=setTimeout(()=>finish(false),9000);
+    (async()=>{
+      try{
+        if(attemptId!==playerAttemptId){finish(false);return}
+        if(engine==="hls.js"){
+          if(!window.Hls||!Hls.isSupported()){finish(false);return}
+          const instance=new Hls({enableWorker:true,capLevelToPlayerSize:true,manifestLoadingTimeOut:7000,levelLoadingTimeOut:7000,fragLoadingTimeOut:10000});
+          window.hlsInstance=instance;
+          instance.on(Hls.Events.SUBTITLE_TRACKS_UPDATED,applyArabicSubtitle);
+          instance.on(Hls.Events.MANIFEST_PARSED,()=>{
+            if(attemptId!==playerAttemptId||finished)return;
+            applyArabicSubtitle();
+            video.play().catch(()=>finish(false));
+          });
+          instance.on(Hls.Events.ERROR,(event,data)=>{if(data&&data.fatal)finish(false)});
+          instance.loadSource(url);
+          instance.attachMedia(video);
+          return;
+        }
+        if(engine==="Shaka"){
+          const loaded=await loadShakaLibrary();
+          if(!loaded||attemptId!==playerAttemptId||finished||!window.shaka||!shaka.Player.isBrowserSupported()){finish(false);return}
+          const player=new shaka.Player(video);
+          activeShakaPlayer=player;
+          player.addEventListener("error",()=>finish(false));
+          await player.load(url);
+          if(attemptId!==playerAttemptId||finished){finish(false);return}
+          applyArabicSubtitle();
+          await video.play().catch(()=>finish(false));
+          return;
+        }
+        if(engine==="HLS الأصلي"){
+          if(!video.canPlayType("application/vnd.apple.mpegurl")){finish(false);return}
+          video.src=url;video.load();
+          await video.play().catch(()=>finish(false));
+          return;
+        }
+        if(engine==="مشغل الفيديو"){
+          video.src=url;video.load();
+          await video.play().catch(()=>finish(false));
+        }
+      }catch(error){finish(false)}
+    })();
+  });
+}
+async function openPlayer(url,name){
+  const video=$("#videoPlayer");
+  const attemptId=++playerAttemptId;
   $("#playingTitle").textContent=name;
   video.dataset.streamUrl=url;
-  $("#externalStatus").textContent="";
+  $("#externalStatus").textContent="جارٍ البحث تلقائياً عن مشغّل مناسب…";
   $("#arSub").checked=true;
   $("#subtitleStatus").textContent="جارٍ البحث عن مسار ترجمة عربية…";
   $("#inlinePlayer").hidden=false;
   document.body.classList.add("playing-channel");
   if(!history.state||!history.state.iptvPlayer)history.pushState({iptvPlayer:true},"","#player");
-  if(window.hlsInstance){window.hlsInstance.destroy();window.hlsInstance=null}
-  video.pause();video.removeAttribute("src");video.load();
-  const hlsLike=/\.m3u8?(?:$|[?#])/i.test(url)||!/\.([a-z0-9]{2,5})(?:$|[?#])/i.test(url);
-  const usingHls=!!(window.Hls&&Hls.isSupported()&&hlsLike);
-  if(usingHls){
-    const instance=new Hls({enableWorker:true,capLevelToPlayerSize:true});
-    window.hlsInstance=instance;
-    instance.on(Hls.Events.SUBTITLE_TRACKS_UPDATED,applyArabicSubtitle);
-    instance.on(Hls.Events.MANIFEST_PARSED,()=>{
-      applyArabicSubtitle();
-      video.play().catch(()=>{if(state.autoExternal)openExternal(url,name)});
-    });
-    instance.on(Hls.Events.ERROR,(event,data)=>{
-      if(data&&data.fatal){
-        $("#subtitleStatus").textContent="تعذر تحميل البث أو مساراته.";
-        clearTimeout(state.fallbackTimer);
-        if(state.autoExternal)openExternal(url,name);
-      }
-    });
-    instance.loadSource(url);
-    instance.attachMedia(video);
-  }else{
-    video.src=url;
-    video.play().catch(()=>{if(state.autoExternal)openExternal(url,name)});
-  }
   clearTimeout(state.fallbackTimer);
-  if(state.autoExternal)state.fallbackTimer=setTimeout(()=>{
-    if(video.paused||video.readyState<2)openExternal(url,name);
-  },12000);
-  video.onplaying=()=>clearTimeout(state.fallbackTimer);
-  video.onerror=()=>{
-    clearTimeout(state.fallbackTimer);
-    if(state.autoExternal)openExternal(url,name);
-  };
-  applyArabicSubtitle();
+  await clearPlaybackEngine();
+  if(attemptId!==playerAttemptId)return;
+  video.onplaying=()=>{clearTimeout(state.fallbackTimer);$("#externalStatus").textContent="تم تشغيل القناة بنجاح."};
+  const hlsLike=/\.m3u8?(?:$|[?#])/i.test(url)||!/\.([a-z0-9]{2,5})(?:$|[?#])/i.test(url);
+  const engines=hlsLike?["hls.js","Shaka","HLS الأصلي"]:["مشغل الفيديو"];
+  let started=false;
+  for(let i=0;i<engines.length;i++){
+    if(attemptId!==playerAttemptId)return;
+    const engine=engines[i];
+    $("#externalStatus").textContent="تجربة المشغّل "+(i+1)+"/"+engines.length+": "+engine+"…";
+    await clearPlaybackEngine();
+    if(attemptId!==playerAttemptId)return;
+    started=await runPlaybackEngine(engine,url,attemptId);
+    if(started||attemptId!==playerAttemptId)break;
+  }
+  if(attemptId!==playerAttemptId)return;
+  if(started){
+    $("#externalStatus").textContent="تم تشغيل القناة عبر المشغّل الداخلي.";
+    applyArabicSubtitle();
+    return;
+  }
+  $("#subtitleStatus").textContent="لم ينجح التشغيل الداخلي؛ يمكنك استخدام المشغّل الخارجي المحدد.";
+  $("#externalStatus").textContent="تعذّر التشغيل الداخلي بعد تجربة المشغّلات المتاحة.";
+  if(state.autoExternal)openExternal(url,name);
+  else $("#externalStatus").textContent+=" اختر فتح المشغّل الخارجي للمحاولة.";
 }
+
 $("#arSub").addEventListener("change",applyArabicSubtitle);
 $("#videoPlayer").addEventListener("loadedmetadata",applyArabicSubtitle);
 $("#externalFromPlayer").onclick=()=>openExternal($("#videoPlayer").dataset.streamUrl||$("#videoPlayer").currentSrc||$("#videoPlayer").src,$("#playingTitle").textContent);$("#externalPlayerSelect").value=state.externalPlayer;$("#autoExternal").checked=state.autoExternal;$("#externalPlayerSelect").onchange=e=>{state.externalPlayer=e.target.value;localStorage.setItem("iptv-next-player",state.externalPlayer)};$("#autoExternal").onchange=e=>{state.autoExternal=e.target.checked;localStorage.setItem("iptv-next-auto-external",String(state.autoExternal))};
-function closePlayerView(fromBack=false){clearTimeout(state.fallbackTimer);const v=$("#videoPlayer");v.pause();v.removeAttribute("src");v.load();if(window.hlsInstance){window.hlsInstance.destroy();window.hlsInstance=null}$("#inlinePlayer").hidden=true;document.body.classList.remove("playing-channel");if(!fromBack&&history.state&&history.state.iptvPlayer)history.back()}$("#closePlayer").onclick=()=>closePlayerView();window.addEventListener("popstate",()=>{if(document.body.classList.contains("playing-channel"))closePlayerView(true)});
+function closePlayerView(fromBack=false){playerAttemptId++;clearTimeout(state.fallbackTimer);clearPlaybackEngine();$("#inlinePlayer").hidden=true;document.body.classList.remove("playing-channel");if(!fromBack&&history.state&&history.state.iptvPlayer)history.back()}$("#closePlayer").onclick=()=>closePlayerView();window.addEventListener("popstate",()=>{if(document.body.classList.contains("playing-channel"))closePlayerView(true)});
 $("#langBtn").onclick=()=>{state.lang=state.lang==="ar"?"en":"ar";document.documentElement.lang=state.lang;document.documentElement.dir=state.lang==="ar"?"rtl":"ltr";document.querySelectorAll("[data-i18n]").forEach(el=>{const k=el.dataset.i18n;el.textContent=t(k)});document.querySelectorAll("[data-i18n-placeholder]").forEach(el=>el.placeholder=t(el.dataset.i18nPlaceholder));render()};
 document.querySelectorAll("[data-i18n]").forEach(el=>{el.textContent=t(el.dataset.i18n)});document.querySelectorAll("[data-i18n-placeholder]").forEach(el=>el.placeholder=t(el.dataset.i18nPlaceholder));
 if("serviceWorker"in navigator&&location.protocol!=="file:")window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
