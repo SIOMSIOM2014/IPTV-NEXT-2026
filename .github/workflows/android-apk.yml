@@ -128,6 +128,9 @@ jobs:
           import android.view.Window;
           import android.view.WindowManager;
           import android.widget.Button;
+          import android.widget.ImageView;
+          import android.graphics.Bitmap;
+          import android.graphics.BitmapFactory;
           import android.widget.FrameLayout;
           import android.widget.LinearLayout;
           import android.widget.TextView;
@@ -155,6 +158,7 @@ jobs:
             private int index = 0;
             private boolean released = false;
             private FrameLayout root;
+            private ImageView channelLogo;
             private void immersive() {
               Window w = getWindow();
               w.setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
@@ -225,7 +229,14 @@ jobs:
               playerView.setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS);
               // Fill the display; crop a little when needed rather than leaving side bars.
               playerView.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
-              root.addView(playerView, new FrameLayout.LayoutParams(-1,-1));
+              int logoBarHeight = (int)(56 * getResources().getDisplayMetrics().density);
+              FrameLayout.LayoutParams videoLp = new FrameLayout.LayoutParams(-1, getResources().getDisplayMetrics().heightPixels - logoBarHeight, Gravity.TOP);
+              root.addView(playerView, videoLp);
+              channelLogo = new ImageView(this);
+              channelLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+              channelLogo.setBackgroundColor(Color.BLACK);
+              FrameLayout.LayoutParams logoLp = new FrameLayout.LayoutParams(-1, logoBarHeight, Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
+              root.addView(channelLogo, logoLp);
               // Minimal floating controls: back/home and channel switching only.
               LinearLayout top = new LinearLayout(this);
               top.setGravity(Gravity.CENTER_VERTICAL);
@@ -268,6 +279,34 @@ jobs:
               root.addView(bottom,bottomLp);
               setContentView(root);
             }
+            private void loadChannelLogo(String rawUrl) {
+              if(channelLogo == null) return;
+              channelLogo.setImageDrawable(null);
+              channelLogo.setVisibility(View.GONE);
+              if(rawUrl == null || rawUrl.isEmpty()) return;
+              final String requested = rawUrl;
+              new Thread(() -> {
+                android.graphics.Bitmap bitmap = null;
+                try {
+                  java.net.HttpURLConnection connection = (java.net.HttpURLConnection)new java.net.URL(requested).openConnection();
+                  connection.setConnectTimeout(7000);
+                  connection.setReadTimeout(7000);
+                  connection.setInstanceFollowRedirects(true);
+                  connection.setRequestProperty("User-Agent", "IPTV-NEXT-2026/1.0");
+                  try(java.io.InputStream stream = connection.getInputStream()) {
+                    bitmap = BitmapFactory.decodeStream(stream);
+                  } finally { connection.disconnect(); }
+                } catch(Exception ignored) {}
+                final Bitmap result = bitmap;
+                runOnUiThread(() -> {
+                  if(isFinishing() || channelLogo == null) return;
+                  if(result != null) {
+                    channelLogo.setImageBitmap(result);
+                    channelLogo.setVisibility(View.VISIBLE);
+                  }
+                });
+              }).start();
+            }
             private void move(int delta) {
               int target = index + delta;
               if(target < 0 || target >= channels.size()) return;
@@ -283,6 +322,7 @@ jobs:
                 if(url == null || url.isEmpty()) throw new IllegalArgumentException("رابط القناة فارغ");
                 title.setText(name);
                 status.setText("جارٍ تحميل القناة…");
+                loadChannelLogo(item.optString("logo", ""));
                 Uri uri = Uri.parse(url);
                 String lower = url.toLowerCase();
                 MediaItem.Builder media = new MediaItem.Builder().setUri(uri).setMediaId(url);
