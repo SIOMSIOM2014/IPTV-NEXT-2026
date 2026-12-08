@@ -159,6 +159,7 @@ jobs:
             private boolean released = false;
             private FrameLayout root;
             private ImageView channelLogo;
+            private int logoRequestToken = 0;
             private void immersive() {
               Window w = getWindow();
               w.setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
@@ -229,13 +230,16 @@ jobs:
               playerView.setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS);
               // Fill the display; crop a little when needed rather than leaving side bars.
               playerView.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
-              int logoBarHeight = (int)(56 * getResources().getDisplayMetrics().density);
-              FrameLayout.LayoutParams videoLp = new FrameLayout.LayoutParams(-1, getResources().getDisplayMetrics().heightPixels - logoBarHeight, Gravity.TOP);
-              root.addView(playerView, videoLp);
+              // Keep the video edge-to-edge; render the station mark as a TV-style overlay.
+              root.addView(playerView, new FrameLayout.LayoutParams(-1, -1));
               channelLogo = new ImageView(this);
               channelLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-              channelLogo.setBackgroundColor(Color.BLACK);
-              FrameLayout.LayoutParams logoLp = new FrameLayout.LayoutParams(-1, logoBarHeight, Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
+              channelLogo.setAdjustViewBounds(true);
+              channelLogo.setBackgroundColor(Color.TRANSPARENT);
+              channelLogo.setVisibility(View.GONE);
+              int logoSize = (int)(58 * getResources().getDisplayMetrics().density);
+              FrameLayout.LayoutParams logoLp = new FrameLayout.LayoutParams(logoSize, logoSize, Gravity.TOP|Gravity.END);
+              logoLp.setMargins(0, (int)(14 * getResources().getDisplayMetrics().density), (int)(18 * getResources().getDisplayMetrics().density), 0);
               root.addView(channelLogo, logoLp);
               // Minimal floating controls: back/home and channel switching only.
               LinearLayout top = new LinearLayout(this);
@@ -281,12 +285,13 @@ jobs:
             }
             private void loadChannelLogo(String rawUrl) {
               if(channelLogo == null) return;
+              final int requestToken = ++logoRequestToken;
               channelLogo.setImageDrawable(null);
               channelLogo.setVisibility(View.GONE);
               if(rawUrl == null || rawUrl.isEmpty()) return;
               final String requested = rawUrl;
               new Thread(() -> {
-                android.graphics.Bitmap bitmap = null;
+                Bitmap bitmap = null;
                 try {
                   java.net.HttpURLConnection connection = (java.net.HttpURLConnection)new java.net.URL(requested).openConnection();
                   connection.setConnectTimeout(7000);
@@ -299,7 +304,7 @@ jobs:
                 } catch(Exception ignored) {}
                 final Bitmap result = bitmap;
                 runOnUiThread(() -> {
-                  if(isFinishing() || channelLogo == null) return;
+                  if(isFinishing() || channelLogo == null || requestToken != logoRequestToken) return;
                   if(result != null) {
                     channelLogo.setImageBitmap(result);
                     channelLogo.setVisibility(View.VISIBLE);
