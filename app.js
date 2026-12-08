@@ -365,3 +365,5 @@ document.querySelectorAll("[data-i18n]").forEach(el=>{el.textContent=t(el.datase
 if("serviceWorker"in navigator&&location.protocol!=="file:")window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
 (async()=>{await loadCache();await syncSources(false);setInterval(()=>syncSources(true),24*60*60*1000)})();
 // Rebuild trigger for the native Media3 in-app player.
+
+// Native player logo layout build trigger.
