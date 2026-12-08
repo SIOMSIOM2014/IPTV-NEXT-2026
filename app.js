@@ -327,7 +327,7 @@ async function openPlayer(url,name){
     try{
       const current=state.channels.findIndex(c=>c.url===url);
       const start=Math.max(0,Math.min(Math.max(0,state.channels.length-200),current<0?0:current-100));
-      const nearby=state.channels.slice(start,start+200).map(c=>({url:c.url,name:c.name||"IPTV"}));
+      const nearby=state.channels.slice(start,start+200).map(c=>({url:c.url,name:c.name||"IPTV",logo:c.logo||""}));
       const index=current<0?0:current-start;
       await native.open({url,title:name||"IPTV NEXT 2026",channels:JSON.stringify(nearby),index});
       return;
